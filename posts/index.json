@@ -1,18 +1,5 @@
 {
-  "updated": "2026-12-25 22:12:23",
-  "count": 1,
-  "posts": [
-    {
-      "slug": "这什么地方啊",
-      "title": "八嘎",
-      "date": "2026-12-25",
-      "tags": [
-        "666"
-      ],
-      "summary": "还记得你说家是唯一的城堡",
-      "draft": false,
-      "words": 12,
-      "reading": 1
-    }
-  ]
+  "updated": "2026-12-25 22:19:25",
+  "count": 0,
+  "posts": []
 }
