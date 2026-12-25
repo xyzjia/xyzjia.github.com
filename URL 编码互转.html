@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>URL 编码互转 · 中文变 %E4%B8%AD 的那种</title>
+<style>
+  :root{
+    --paper:#FAF8F3; --paper2:#F2EEE6; --card:#FFFFFF;
+    --ink:#1D1B18; --ink2:#45403A; --muted:#7B736A;
+    --line:#E2DBCF; --accent:#A8402A; --accent-soft:rgba(168,64,42,.08);
+    --ok:#2F7D5D;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--paper);color:var(--ink);
+    font:15px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;
+    -webkit-text-size-adjust:100%;}
+  .wrap{max-width:1080px;margin:0 auto;padding:26px 18px 60px}
+  header h1{font-size:23px;margin:0 0 6px;letter-spacing:.5px}
+  header p{margin:0;color:var(--muted);font-size:13px}
+  header p b{color:var(--ink2);font-weight:600}
+  .rule{height:1px;background:var(--line);margin:18px 0 20px}
+.opts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:var(--card)}
+  .seg button{border:0;background:transparent;padding:7px 12px;font-size:13px;color:var(--ink2);cursor:pointer;font-family:inherit}
+  .seg button+button{border-left:1px solid var(--line)}
+  .seg button.on{background:var(--accent);color:#fff}
+  .chk{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink2);cursor:pointer;user-select:none}
+  .hint{font-size:12px;color:var(--muted)}
+
+  .panes{display:grid;grid-template-columns:1fr 44px 1fr;gap:10px;align-items:stretch}
+  @media (max-width:760px){ .panes{grid-template-columns:1fr;} }
+  .pane{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .pane .bar{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line);background:var(--paper2)}
+.pane .bar .t{font-size:13px;font-weight:600;color:var(--ink2);flex:1}
+  .pane .bar .n{font-size:11px;color:var(--muted);font-family:var(--mono)}
+  .pane textarea{flex:1;min-height:190px;border:0;outline:none;resize:vertical;padding:12px 13px;
+    font:13px/1.75 var(--mono);color:var(--ink);background:transparent;word-break:break-all}
+  .pane textarea::placeholder{color:#B9B1A6}
+  .btn{border:1px solid var(--line);background:var(--card);color:var(--ink2);font-size:12px;
+    padding:5px 10px;border-radius:6px;cursor:pointer;font-family:inherit;white-space:nowrap}
+  .btn:hover{border-color:var(--accent);color:var(--accent)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .swap{display:flex;align-items:center;justify-content:center}
+  .swap button{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--card);
+    cursor:pointer;font-size:16px;color:var(--ink2);line-height:1}
+  .swap button:hover{border-color:var(--accent);color:var(--accent)}
+@media (max-width:760px){ .swap{justify-content:flex-start;padding:2px 0} }
+
+  .msg{margin-top:10px;font-size:12.5px;min-height:20px}
+  .msg.err{color:#B23A2F}
+  .msg.ok{color:var(--ok)}
+
+  h2{font-size:15px;margin:30px 0 4px;display:flex;align-items:center;gap:8px}
+  h2 .sub{font-size:12px;color:var(--muted);font-weight:400}
+  .tblwrap{border:1px solid var(--line);border-radius:10px;overflow:auto;background:var(--card);margin-top:10px}
+  table{border-collapse:collapse;width:100%;font-size:12.5px}
+  th,td{padding:7px 11px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{background:var(--paper2);font-weight:600;color:var(--ink2);position:sticky;top:0}
+  td.ch{font-size:15px}
+  td.mono{font-family:var(--mono);color:var(--ink2)}
+  td.enc{font-family:var(--mono);color:var(--accent);word-break:break-all;white-space:normal}
+  tr:last-child td{border-bottom:0}
+
+  .examples{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .chip{border:1px dashed var(--line);border-radius:20px;padding:4px 11px;font-size:12px;color:var(--ink2);
+cursor:pointer;background:transparent;font-family:inherit}
+  .chip:hover{border-color:var(--accent);color:var(--accent)}
+
+  .note{margin-top:26px;background:var(--accent-soft);border-left:3px solid var(--accent);
+    border-radius:0 8px 8px 0;padding:12px 14px;font-size:13px;color:var(--ink2);line-height:1.8}
+  .note b{color:var(--accent)}
+  .note code{font-family:var(--mono);background:#fff;padding:1px 5px;border-radius:3px;font-size:12px}
+  footer{margin-top:24px;font-size:12px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>URL 编码互转</h1>
+    <p>中文变成 <b>%E4%B8%AD</b> 这种串的，叫 <b>百分号编码</b>（percent-encoding）：汉字按 UTF-8 拆成 3 个字节，每个字节写成 <b>%XX</b>。这里能双向转，也能逐字看它到底怎么变的。</p>
+  </header>
+
+  <div class="rule"></div>
+
+  <div class="opts">
+    <div class="seg" id="segMode">
+      <button data-mode="ascii" class="on">只转中文</button>
+      <button data-mode="uri">整条网址</button>
+      <button data-mode="component">严格参数</button>
+</div>
+    <label class="chk"><input type="checkbox" id="plusSpace" checked> 解码时把 + 当空格</label>
+    <span class="hint" id="modeHint">只把中文转成 %XX，地址里的 / ? &amp; = 原样保留（空格转 %20）</span>
+  </div>
+
+  <div class="panes">
+    <div class="pane">
+      <div class="bar">
+        <span class="t">原文</span>
+        <span class="n" id="lenA">0</span>
+        <button class="btn" id="btnClear">清空</button>
+        <button class="btn" id="btnCopyA">复制</button>
+      </div>
+      <textarea id="a" spellcheck="false" placeholder="在这里粘中文、整条网址，或者已经编码过的串"></textarea>
+    </div>
+
+    <div class="swap"><button id="btnSwap" title="互换两侧内容">⇅</button></div>
+
+    <div class="pane">
+      <div class="bar">
+        <span class="t">编码结果</span>
+        <span class="n" id="lenB">0</span>
+        <button class="btn" id="btnCopyB">复制</button>
+      </div>
+      <textarea id="b" spellcheck="false" placeholder="%E4%B8%AD 这种串会显示在这里，也可以直接粘进来解码"></textarea>
+    </div>
+  </div>
+
+  <div class="msg" id="msg"></div>
+
+  <div class="examples">
+<button class="chip" data-ex="posts/这什么地方啊.md">posts/这什么地方啊.md</button>
+    <button class="chip" data-ex="https://xyzjia.github.io/八嘎?q=夜曲 电台版">一条带中文的网址</button>
+    <button class="chip" data-ex="%E5%85%AB%E5%98%8E">%E5%85%AB%E5%98%8E（八嘎）</button>
+    <button class="chip" data-ex="a+b%2Bc">a+b 和 %2B 的区别</button>
+  </div>
+
+  <h2>逐字对照 <span class="sub">左边内容里每个字符的 UTF-8 字节，最多列 120 个</span></h2>
+  <div class="tblwrap">
+    <table>
+      <thead><tr><th>字符</th><th>Unicode</th><th>UTF-8 字节</th><th>编码后</th></tr></thead>
+      <tbody id="tbody"><tr><td colspan="4" style="color:var(--muted)">（左边有内容后才显示）</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="note">
+    <b>两种容易混的东西，不是一回事：</b><br>
+    1. <code>%E5%8D%A1%E5%B0%94</code> 这种：<b>百分号编码</b>，就是汉字「卡尔」被转成字节，能 100% 还原。<br>
+    2. <code>tieba.baidu.com/f?kw=lol</code> 里的 <code>lol</code>：<b>不是编码</b>，是人家自己起的英文名/拼音名，属于名字本身，不能「解码」出什么。<br>
+    <b>判断口诀：</b>一串 <code>%</code> 加两位十六进制就是编码；连续的英文单词一般是名字。编码只对地址里的「参数值」做，<code>://</code>、<code>/</code>、<code>?</code>、<code>&amp;</code> 这些结构符号按「整条网址编码」模式会保留。
+</div>
+
+  <footer>
+    <button class="btn" id="btnSrc">复制本页源码</button>
+    <span>单文件，不联网、不上传，断网也能用</span>
+  </footer>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  var $ = function(id){ return document.getElementById(id); };
+  var a = $('a'), b = $('b'), msg = $('msg'), tbody = $('tbody');
+  var mode = 'ascii';
+  var plusSpace = true;
+  var lock = false;   // 防止两边互相触发死循环
+
+  var HINTS = {
+    ascii: '只把中文转成 %XX，地址里的 / ? & = 原样保留（空格转 %20）',
+    uri: '整条链接用它：:// 和 / ? & = # 都不动，只转中文',
+    component: '最严格：整段当一个参数值，连 / ? & = 也会被编码'
+  };
+
+  function safeEncode(s){
+    if(!s) return '';
+    if(mode === 'uri'){
+      try { return encodeURI(s); } catch(e){ return encodeURIComponent(s); }
+    }
+    if(mode === 'ascii'){
+      var out = '';
+      var it = Array.from(s);
+      for(var i=0;i<it.length;i++){
+        var ch = it[i];
+        if(ch === ' ') out += '%20';
+        else if(ch.codePointAt(0) < 128) out += ch;
+        else out += encodeURIComponent(ch);
+      }
+      return out;
+    }
+    return encodeURIComponent(s);
+}
+
+  function safeDecode(s){
+    if(!s) return '';
+    var src = plusSpace ? s.replace(/\+/g,' ') : s;
+    return decodeURIComponent(src);
+  }
+
+  function setMsg(text, kind){
+    msg.textContent = text || '';
+    msg.className = 'msg' + (kind ? ' ' + kind : '');
+  }
+
+  function counts(){
+    $('lenA').textContent = a.value.length + ' 字符';
+    $('lenB').textContent = b.value.length + ' 字符';
+  }
+
+  function rowsOf(s){
+    var rows = [];
+    if(!s) return rows;
+    var enc = new TextEncoder();
+    var chars = Array.from(s);
+    var n = 0;
+    for(var i=0;i<chars.length;i++){
+      if(n >= 120){ rows.push({more: chars.length - 120}); break; }
+      var ch = chars[i];
+      var cp = ch.codePointAt(0);
+      var label = ch;
+      if(ch === '\n'){ label = '换行'; }
+      else if(ch === ' '){ label = '空格'; }
+      else if(ch === '\t'){ label = '制表'; }
+      var bytes = Array.from(enc.encode(ch));
+      var hex = bytes.map(function(x){ return x.toString(16).toUpperCase().padStart(2,'0'); });
+      rows.push({
+ch: label,
+        code: 'U+' + cp.toString(16).toUpperCase().padStart(4,'0'),
+        bytes: hex.join(' '),
+        enc: hex.map(function(h){ return '%' + h; }).join('')
+      });
+      n++;
+    }
+    return rows;
+  }
+
+  function esc(s){
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function renderTable(){
+    var rows = rowsOf(a.value);
+    if(!rows.length){
+      tbody.innerHTML = '<tr><td colspan="4" style="color:var(--muted)">（左边有内容后才显示）</td></tr>';
+      return;
+    }
+    var html = '';
+    rows.forEach(function(r){
+      if(r.more !== undefined){
+        html += '<tr><td colspan="4" style="color:var(--muted)">…后面还有 ' + r.more + ' 个字符没列出来</td></tr>';
+        return;
+      }
+      html += '<tr>'
+        + '<td class="ch">' + esc(r.ch) + '</td>'
+        + '<td class="mono">' + r.code + '</td>'
+        + '<td class="mono">' + r.bytes + '</td>'
+        + '<td class="enc">' + r.enc + '</td>'
+        + '</tr>';
+    });
+    tbody.innerHTML = html;
+}
+
+  /* 左边改动 -> 编码到右边 */
+  function fromA(){
+    if(lock) return;
+    lock = true;
+    try{
+      b.value = safeEncode(a.value);
+      setMsg(a.value ? '已编码（' + mode_label() + '）。右边可直接复制。' : '', a.value ? 'ok' : '');
+    }catch(e){
+      setMsg('编码失败：' + e.message, 'err');
+    }
+    lock = false;
+    counts(); renderTable();
+  }
+
+  /* 右边改动 -> 解码到左边 */
+  function fromB(){
+    if(lock) return;
+    lock = true;
+    try{
+      a.value = safeDecode(b.value);
+      var leftover = (a.value.match(/%[0-9A-Fa-f]{2}/g) || []).length;
+      if(leftover){
+        setMsg('已解码，但结果里还剩 ' + leftover + ' 个 %XX —— 可能是编码了两层，再点一次「⇅」或把它贴回右侧再解一次。', 'ok');
+      }else{
+        setMsg(b.value ? '已解码。' : '', b.value ? 'ok' : '');
+      }
+    }catch(e){
+      var m = /URI malformed/i.test(e.message)
+        ? '解不了：里面有残缺或不认识的 %XX（例如 %E8 后面少了两位、或 %ZZ 不是十六进制）。'
+        : '解码失败：' + e.message;
+      setMsg(m, 'err');
+    }
+    lock = false;
+    counts(); renderTable();
+  }
+
+  function mode_label(){
+    return mode === 'component' ? '按参数编码' : (mode === 'uri' ? '按整条网址编码' : '只转非英文');
+}
+
+  a.addEventListener('input', fromA);
+  b.addEventListener('input', fromB);
+
+  $('segMode').addEventListener('click', function(ev){
+    var t = ev.target;
+    if(t.tagName !== 'BUTTON') return;
+    mode = t.getAttribute('data-mode');
+    Array.prototype.forEach.call(this.querySelectorAll('button'), function(x){
+      x.classList.toggle('on', x === t);
+    });
+    $('modeHint').textContent = HINTS[mode];
+    fromA();
+  });
+
+  $('plusSpace').addEventListener('change', function(){
+    plusSpace = this.checked;
+    if(b.value) fromB();
+  });
+
+  $('btnSwap').addEventListener('click', function(){
+    var t = a.value; a.value = b.value; b.value = t;
+    fromA();
+    setMsg('已互换。右边是重新编码的结果。', 'ok');
+  });
+
+  $('btnClear').addEventListener('click', function(){
+    a.value = ''; b.value = '';
+    setMsg('');
+    counts(); renderTable();
+  });
+
+  function copyText(text, label){
+    if(!text){ setMsg('没有内容可复制。', 'err'); return; }
+    var done = function(){
+      setMsg('已复制' + label + '（' + text.length + ' 字符）', 'ok');
+};
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done, function(){ fallback(text, done); });
+    }else{
+      fallback(text, done);
+    }
+  }
+  function fallback(text, done){
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch(e){ ok = false; }
+    document.body.removeChild(ta);
+    if(ok) done();
+    else setMsg('复制被浏览器拦住了，请手动选中后长按复制。', 'err');
+  }
+
+  $('btnCopyA').addEventListener('click', function(){ copyText(a.value, '原文'); });
+  $('btnCopyB').addEventListener('click', function(){ copyText(b.value, '编码结果'); });
+
+  Array.prototype.forEach.call(document.querySelectorAll('.chip'), function(chip){
+    chip.addEventListener('click', function(){
+      a.value = chip.getAttribute('data-ex');
+      fromA();
+    });
+  });
+
+  /* 复制整份源码：把当前文档序列化出来，可直接另存为 .html */
+  $('btnSrc').addEventListener('click', function(){
+    var html = '<!doctype html>\n' + document.documentElement.outerHTML;
+    copyText(html, '整页源码');
+  });
+
+  /* 初始示例：让页面一打开就有东西看 */
+  a.value = 'posts/这什么地方啊.md';
+  fromA();
+})();
+</script>
+</body>
+</html>
