@@ -4,36 +4,46 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="" data-site-desc>
-<title>关于 · 静写</title>
+<title>静写</title>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/qz.css">
 </head>
 <body data-page="about">
 
 <div class="progress"></div>
 
-<header class="top">
-  <div class="wrap">
-    <a class="brand" href="index.html">
-      <span class="seal">写</span>
-      <span class="brand-name" data-site-title>静写</span>
-    </a>
-    <nav class="nav">
-      <a href="index.html">文章</a>
-      <a href="archive.html">归档</a>
-      <a href="about.html" class="on">关于</a>
-      <button class="theme-btn" type="button" aria-label="切换深浅色">☾</button>
-    </nav>
-  </div>
-</header>
+<div class="grid">
+  <aside class="side">
+    <div class="card profile">
+      <a class="ava" href="index.html" aria-label="首页"></a>
+      <a class="pname" href="index.html" data-site-title>静写</a>
+      <p class="pdesc" data-site-subtitle>一个安静写字的地方</p>
+    </div>
 
-<main class="wrap"><div id="view"></div></main>
+    <nav class="card nav">
+      <a href="index.html"><i></i>文章</a>
+      <a href="archive.html"><i></i>归档</a>
+      <a href="about.html" class="on"><i></i>关于</a>
+    </nav>
+
+    <div class="card tools">
+      <div class="search"><i class="ico"></i><input id="q" type="search" placeholder="搜索文章…" autocomplete="off"></div>
+      <p class="tl">外表色相</p>
+      <div class="sws" id="sws"></div>
+      <div class="modes" id="modes"></div>
+    </div>
+
+    <div class="card stats" id="stats"></div>
+    <div class="card cloud" id="cloud"></div>
+  </aside>
+
+  <main class="main"><div id="view"><div class="empty">载入中…</div></div></main>
+</div>
 
 <footer class="foot">
-  <div class="wrap">
-    <span>© <span data-site-year></span> <span data-site-title></span></span>
-    <span data-site-footer></span>
-  </div>
+  <span>© <span data-site-year></span> <span data-site-title>静写</span></span>
+  <span data-site-footer></span>
 </footer>
 
 <script src="assets/md.js"></script>

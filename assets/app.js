@@ -13,7 +13,8 @@
     posts: [],
     docs: {},
     perPage: 10,
-    pageNo: 1
+    pageNo: 1,
+    query: ''
   };
 
   var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -82,42 +83,65 @@
     return S.single ? '#/p/' + encodeURIComponent(slug) : 'post.html?p=' + encodeURIComponent(slug);
   }
 
+  function matchPost(p, q) {
+    if (!q) return true;
+    var hay = ((p.title || '') + ' ' + (p.summary || '') + ' ' + (p.tags || []).join(' ')).toLowerCase();
+    return hay.indexOf(q) > -1;
+  }
+
   function viewList() {
-    var s = S.site;
-    var total = S.posts.length;
+    var q = (S.query || '').trim().toLowerCase();
+    var src = S.posts.filter(function (p) { return matchPost(p, q); });
+    var total = src.length;
     var pages = Math.max(1, Math.ceil(total / S.perPage));
     if (S.pageNo > pages) S.pageNo = pages;
-    var slice = S.posts.slice((S.pageNo - 1) * S.perPage, S.pageNo * S.perPage);
+    if (S.pageNo < 1) S.pageNo = 1;
+    var slice = src.slice((S.pageNo - 1) * S.perPage, S.pageNo * S.perPage);
 
-    var html = '';
-    html += '<section class="hero"><h1>' + esc(s.headline || s.subtitle || '写点东西') + '</h1>';
-    if (s.subline) html += '<p>' + esc(s.subline) + '</p>';
-    else if (s.subtitle && s.headline) html += '<p>' + esc(s.subtitle) + '</p>';
-    html += '</section>';
+    var html = '<div class="sec-head"><h2 class="sec-title">' +
+      (q ? '搜索 · ' + esc(S.query.trim()) : '最近') + '</h2>' +
+      '<a class="sec-more" href="archive.html">全部 ' + S.posts.length + ' 篇 →</a></div>';
 
     if (!total) {
-      html += '<div class="empty">这里还空着，去写作台发布第一篇吧。</div>';
-    } else {
-      html += '<div class="list">';
-      slice.forEach(function (p) {
-        var d = dateParts(p.date);
-        html += '<article class="item">' +
-          '<div class="date"><span class="y">' + esc(d.y) + '</span><span>' + esc(d.s) + '</span></div>' +
-          '<div><h2><a href="' + postHref(p.slug) + '">' + esc(p.title) + '</a></h2>';
-        if (p.summary) html += '<p class="sum">' + esc(p.summary) + '</p>';
-        html += '<div class="meta">' + tagHTML(p.tags) +
-          (p.reading ? '<span>' + p.reading + ' 分钟</span>' : '') +
-          (p.words ? '<span>' + p.words + ' 字</span>' : '') +
-          '</div></div></article>';
-      });
-      html += '</div>';
+      html += '<div class="empty">' +
+        (q ? '没有匹配「' + esc(S.query.trim()) + '」的文章。' : '这里还空着，去写作台发布第一篇吧。') +
+        '</div>';
+      return html;
     }
 
+    html += '<div class="feed card">';
+    slice.forEach(function (p) {
+      var tags = p.tags || [];
+      var cat = tags[0] || '未分类';
+      html += '<article class="item">';
+      html += '<div class="i-meta"><span class="cat">' + esc(cat) + '</span>';
+      if (p.date) html += '<span class="sep">·</span><span>' + esc(p.date) + '</span>';
+      if (p.words) html += '<span class="sep">·</span><span>' + p.words + ' 字</span>';
+      html += '</div>';
+      html += '<h2 class="i-title"><a href="' + postHref(p.slug) + '">' + esc(p.title) + '</a></h2>';
+      if (p.summary) html += '<p class="i-sum">' + esc(p.summary) + '</p>';
+      if (tags.length) {
+        html += '<div class="i-tags">' + tags.map(function (t) {
+          return '<span># ' + esc(t) + '</span>';
+        }).join('') + '</div>';
+      }
+      html += '</article>';
+    });
+    html += '</div>';
+
     if (pages > 1) {
-      html += '<div class="pager">';
+      html += '<div class="card pager">';
+      html += '<button data-page="' + (S.pageNo - 1) + '"' + (S.pageNo <= 1 ? ' disabled' : '') + '>← 上一页</button>';
+      html += '<span class="pgs">';
       for (var i = 1; i <= pages; i++) {
+        if (pages > 9 && Math.abs(i - S.pageNo) > 1 && i !== 1 && i !== pages) {
+          if (i === 2) html += '<button disabled>…</button>';
+          continue;
+        }
         html += '<button data-page="' + i + '"' + (i === S.pageNo ? ' class="on"' : '') + '>' + i + '</button>';
       }
+      html += '</span>';
+      html += '<button data-page="' + (S.pageNo + 1) + '"' + (S.pageNo >= pages ? ' disabled' : '') + '>下一页 →</button>';
       html += '</div>';
     }
     return html;
@@ -188,10 +212,10 @@
 
   var root;
 
-  function mount(html) {
+  function mount(html, keepScroll) {
     root.innerHTML = html;
     bindCodeCopy();
-    window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
+    if (!keepScroll) window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
   }
 
   function bindCodeCopy() {
@@ -220,7 +244,7 @@
     bar.style.width = Math.min(100, Math.max(0, pct)) + '%';
   }
 
-  function renderList() { mount(viewList()); bindPager(); }
+  function renderList(keepScroll) { mount(viewList(), keepScroll); bindPager(); }
 
   function bindPager() {
     $$('.pager button', root).forEach(function (b) {
@@ -284,31 +308,117 @@
     S.page = 'list'; renderList();
   }
 
-  /* ---------- 主题 ---------- */
+  /* ---------- 外观：色相 + 明暗 ---------- */
 
-  function initTheme() {
-    var saved = null;
-    try { saved = localStorage.getItem('jx-theme'); } catch (e) {}
-    var dark = saved ? saved === 'dark' : window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-    var btn = $('.theme-btn');
-    if (btn) {
-      btn.textContent = dark ? '☀' : '☾';
-      btn.addEventListener('click', function () {
-        var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-        document.documentElement.setAttribute('data-theme', isDark ? 'light' : 'dark');
-        btn.textContent = isDark ? '☾' : '☀';
-        try { localStorage.setItem('jx-theme', isDark ? 'light' : 'dark'); } catch (e) {}
+  var HUES = [315, 270, 210, 160, 35, 5];
+
+  function hueColor(h) { return 'hsl(' + h + ', 62%, 50%)'; }
+
+  function setHue(h) {
+    document.documentElement.style.setProperty('--hue', h);
+    try { localStorage.setItem('jx-hue', h); } catch (e) {}
+    $$('#sws .sw').forEach(function (b) { b.classList.toggle('on', +b.dataset.hue === +h); });
+  }
+
+  function setMode(m) {
+    document.documentElement.setAttribute('data-theme', m === 'dark' ? 'dark' : 'light');
+    try { localStorage.setItem('jx-theme', m); } catch (e) {}
+    $$('#modes button').forEach(function (b) { b.classList.toggle('on', b.dataset.mode === m); });
+  }
+
+  function initLook() {
+    var h = 315, mode = '';
+    try {
+      h = +(localStorage.getItem('jx-hue')) || 315;
+      mode = localStorage.getItem('jx-theme') || '';
+    } catch (e) {}
+    if (mode !== 'dark' && mode !== 'light') {
+      mode = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+    }
+    setHue(h);
+    setMode(mode);
+
+    var sws = $('#sws');
+    if (sws && !sws.childNodes.length) {
+      HUES.forEach(function (x) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'sw';
+        b.dataset.hue = x;
+        b.style.setProperty('--c', hueColor(x));
+        b.setAttribute('aria-label', '色相 ' + x);
+        b.addEventListener('click', function () { setHue(x); });
+        sws.appendChild(b);
       });
     }
+
+    var modes = $('#modes');
+    if (modes && !modes.childNodes.length) {
+      [['light', '☀ 亮'], ['dark', '☾ 暗']].forEach(function (pair) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.dataset.mode = pair[0];
+        b.textContent = pair[1];
+        b.addEventListener('click', function () { setMode(pair[0]); });
+        modes.appendChild(b);
+      });
+    }
+    $$('#sws .sw').forEach(function (b) { b.classList.toggle('on', +b.dataset.hue === +h); });
+    $$('#modes button').forEach(function (b) {
+      b.classList.toggle('on', b.dataset.mode === document.documentElement.getAttribute('data-theme'));
+    });
+  }
+
+  /* ---------- 侧栏 ---------- */
+
+  function fillSide() {
+    var posts = S.posts;
+    var cats = {}, tags = {};
+    posts.forEach(function (p) {
+      var t = p.tags || [];
+      if (t[0]) cats[t[0]] = 1;
+      t.forEach(function (x) { tags[x] = (tags[x] || 0) + 1; });
+    });
+    var st = $('#stats');
+    if (st) {
+      var last = posts.length && posts[0].date ? String(posts[0].date).slice(5) : '—';
+      st.innerHTML =
+        '<div class="st"><b>' + posts.length + '</b><span>文章</span></div>' +
+        '<div class="st"><b>' + Object.keys(cats).length + '</b><span>分类</span></div>' +
+        '<div class="st"><b>' + Object.keys(tags).length + '</b><span>标签</span></div>' +
+        '<div class="st"><b>' + esc(last) + '</b><span>最近更新</span></div>';
+    }
+    var cl = $('#cloud');
+    if (cl) {
+      var list = Object.keys(tags).sort(function (a, b) { return tags[b] - tags[a]; }).slice(0, 10);
+      cl.innerHTML = list.length
+        ? list.map(function (t) { return '<a href="archive.html">' + esc(t) + '</a>'; }).join('')
+        : '<span style="font-size:11px;color:var(--muted)">还没有标签</span>';
+    }
+  }
+
+  function bindSearch() {
+    var q = $('#q');
+    if (!q) return;
+    var timer;
+    q.addEventListener('input', function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        S.query = q.value;
+        S.pageNo = 1;
+        renderList(true);
+      }, 130);
+    });
   }
 
   /* ---------- 启动 ---------- */
 
   function boot() {
+    initLook();
     root = $('#view');
-    initTheme();
     loadData().then(function () {
+      fillSide();
+      bindSearch();
       if (S.single) {
         window.addEventListener('hashchange', route);
         route();
