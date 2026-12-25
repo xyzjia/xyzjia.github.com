@@ -13,6 +13,7 @@
     posts: [],
     docs: {},
     perPage: 10,
+    tag: '',
     pageNo: 1,
     query: ''
   };
@@ -62,9 +63,9 @@
     $$('[data-site-year]').forEach(function (el) { el.textContent = new Date().getFullYear(); });
     $$('[data-site-footer]').forEach(function (el) { el.textContent = s.footer || ''; });
   
-/* 侧栏导航：由 site.json 的 nav 渲染，没有就用内置三项 */
+/* 顶栏导航：由 site.json 的 nav 渲染，末尾固定追加「标签」入口 */
 function applyNav() {
-  var el = document.getElementById('nav');
+  var el = document.getElementById('tbnav');
   if (!el) return;
   var page = S.page;
   var nav = (S.site && S.site.nav && S.site.nav.length) ? S.site.nav : [
@@ -72,15 +73,17 @@ function applyNav() {
     { t: '归档', h: 'archive.html' },
     { t: '关于', h: 'about.html' }
   ];
-  el.innerHTML = nav.map(function (n) {
+  var html = nav.map(function (n) {
     var h = n.h || '#';
     var on = (h.indexOf('index.html') === 0 && page !== 'archive' && page !== 'about') ||
              (h.indexOf('archive.html') === 0 && page === 'archive') ||
              (h.indexOf('about.html') === 0 && page === 'about');
     var ext = /^https?:/i.test(h);
     return '<a class="nav-i' + (on ? ' on' : '') + '" href="' + esc(h) + '"' +
-      (ext ? ' target="_blank" rel="noopener"' : '') + '><i></i>' + esc(n.t || h) + '</a>';
+      (ext ? ' target="_blank" rel="noopener"' : '') + '>' + esc(n.t || h) + '</a>';
   }).join('');
+  html += '<a class="nav-i tg" id="tbTags" href="javascript:;" role="button">标签</a>';
+  el.innerHTML = html;
 }
 
 /* 头像：assets/img/avatar.png 存在就换上，不存在保持渐变色块 */
@@ -125,7 +128,11 @@ function applyAva() {
 
   function viewList() {
     var q = (S.query || '').trim().toLowerCase();
-    var src = S.posts.filter(function (p) { return matchPost(p, q); });
+    var tg = (S.tag || '').trim();
+    var src = S.posts.filter(function (p) {
+      if (tg && (p.tags || []).indexOf(tg) < 0) return false;
+      return matchPost(p, q);
+    });
     var total = src.length;
     var pages = Math.max(1, Math.ceil(total / S.perPage));
     if (S.pageNo > pages) S.pageNo = pages;
@@ -133,12 +140,13 @@ function applyAva() {
     var slice = src.slice((S.pageNo - 1) * S.perPage, S.pageNo * S.perPage);
 
     var html = '<div class="sec-head"><h2 class="sec-title">' +
-      (q ? '搜索 · ' + esc(S.query.trim()) : '最近') + '</h2>' +
+      (q ? '搜索 · ' + esc(S.query.trim()) : (tg ? '标签 · ' + esc(tg) : '最近')) + '</h2>' +
       '<a class="sec-more" href="archive.html">全部 ' + S.posts.length + ' 篇 →</a></div>';
 
     if (!total) {
       html += '<div class="empty">' +
-        (q ? '没有匹配「' + esc(S.query.trim()) + '」的文章。' : '这里还空着，去写作台发布第一篇吧。') +
+        (q ? '没有匹配「' + esc(S.query.trim()) + '」的文章。'
+           : (tg ? '还没有标「' + esc(tg) + '」的文章。' : '这里还空着，去写作台发布第一篇吧。')) +
         '</div>';
       return html;
     }
@@ -460,10 +468,59 @@ function applyAva() {
     if (cl) {
       var list = Object.keys(tags).sort(function (a, b) { return tags[b] - tags[a]; }).slice(0, 10);
       cl.innerHTML = list.length
-        ? list.map(function (t) { return '<a href="archive.html">' + esc(t) + '</a>'; }).join('')
+        ? list.map(function (t) {
+            return '<a href="javascript:;" data-tag="' + esc(t) + '">' + esc(t) + '</a>';
+          }).join('')
         : '<span style="font-size:11px;color:var(--muted)">还没有标签</span>';
+      bindTagLinks(cl);
     }
+    fillTags();
   }
+
+  /* 顶栏「标签」浮层：列出全部标签和篇数 */
+  function fillTags() {
+    var box = document.getElementById('tpBody');
+    if (!box) return;
+    var tags = {}, n = 0;
+    S.posts.forEach(function (p) {
+      (p.tags || []).forEach(function (t) { tags[t] = (tags[t] || 0) + 1; });
+    });
+    var list = Object.keys(tags).sort(function (a, b) { return tags[b] - tags[a]; });
+    if (!list.length) {
+      box.innerHTML = '<span style="font-size:12px;color:var(--muted)">还没有标签</span>';
+      return;
+    }
+    box.innerHTML = list.map(function (t) {
+      return '<a href="javascript:;" data-tag="' + esc(t) + '"' +
+        (S.tag === t ? ' class="on"' : '') + '>' + esc(t) +
+        '<b style="font-weight:400;opacity:.6"> ' + tags[t] + '</b></a>';
+    }).join('');
+    bindTagLinks(box, true);
+  }
+
+  function bindTagLinks(root, closeAfter) {
+    if (!root) return;
+    Array.prototype.forEach.call(root.querySelectorAll('a[data-tag]'), function (a) {
+      a.addEventListener('click', function () {
+        var t = a.getAttribute('data-tag') || '';
+        var pop = document.getElementById('tagpop');
+        var sc = document.getElementById('scrim');
+        if (pop) pop.style.display = 'none';
+        if (closeAfter && sc) sc.classList.remove('on');
+        if (S.page === 'list') {
+          S.tag = (S.tag === t ? '' : t);
+          S.pageNo = 1;
+          fillTags();
+          renderList();
+          setHashTag();
+        } else {
+          location.href = 'index.html?tag=' + encodeURIComponent(t);
+        }
+      });
+    });
+  }
+
+  function setHashTag() {}
 
   function bindSearch() {
     var q = $('#q');
@@ -521,22 +578,47 @@ function applyAva() {
     function closeSheet() { show(sheet, false); }
     function scrimOn(v) { if (scrim) scrim.classList.toggle('on', v); }
 
-    // ☰ 收起/展开上面的卡片区，把正文顶上来
+    // ☰ 拉开左侧抽屉
     var m = document.getElementById('tbMenu');
+    function closeSide() {
+      if (side) side.classList.remove('open');
+      scrimOn(false);
+    }
+    function openSide() {
+      if (side) side.classList.add('open');
+      scrimOn(true);
+      closeLook();
+      closeSheet();
+      closeTags();
+    }
     if (m) m.addEventListener('click', function () {
       if (!side) return;
-      var hidden = side.style.display === 'none';
-      side.style.display = hidden ? '' : 'none';
-      try { localStorage.setItem('jx-nav-hidden', hidden ? '0' : '1'); } catch (e) {}
+      if (side.classList.contains('open')) closeSide();
+      else openSide();
     });
-    try {
-      if (side && localStorage.getItem('jx-nav-hidden') === '1') side.style.display = 'none';
-    } catch (e) {}
+
+    // 标签浮层
+    var tagpop = document.getElementById('tagpop');
+    function closeTags() { if (tagpop) tagpop.style.display = 'none'; }
+    function openTags() {
+      if (!tagpop) return;
+      closeSide();
+      closeLook();
+      closeSheet();
+      tagpop.style.display = 'block';
+    }
+    document.addEventListener('click', function (e) {
+      var t = e.target;
+      var btn = document.getElementById('tbTags');
+      if (btn && btn.contains(t)) { e.preventDefault(); openTags(); return; }
+      if (tagpop && tagpop.style.display === 'block' && !tagpop.contains(t)) closeTags();
+    });
 
     if (scrim) scrim.addEventListener('click', function () {
       closeLook();
       closeSheet();
-      scrimOn(false);
+      closeTags();
+      closeSide();
     });
 
     // 搜索：直接在顶栏下方展开一条输入框，不拉抽屉
@@ -591,6 +673,7 @@ function applyAva() {
     if (lBtn) lBtn.addEventListener('click', function (e) {
       e.stopPropagation();
       if (!look) return;
+      closeTags();
       show(look, look.style.display !== 'block');
     });
     document.addEventListener('click', function (e) {
@@ -601,6 +684,7 @@ function applyAva() {
 
     var ftoc = document.getElementById('fabToc');
     if (ftoc) ftoc.addEventListener('click', function () {
+      closeTags();
       show(sheet, true, 'flex');
       scrimOn(true);
     });
@@ -655,8 +739,12 @@ function applyAva() {
   function boot() {
     initLook();
     initShell();
-    var q0 = '';
-    try { q0 = new URLSearchParams(location.search).get('q') || ''; } catch (e) {}
+    var q0 = '', tg0 = '';
+    try {
+      q0 = new URLSearchParams(location.search).get('q') || '';
+      tg0 = new URLSearchParams(location.search).get('tag') || '';
+    } catch (e) {}
+    if (tg0) S.tag = tg0;
     if (q0 && S.page === 'list') {
       S.query = q0;
       var tb0 = document.getElementById('tsearch');
