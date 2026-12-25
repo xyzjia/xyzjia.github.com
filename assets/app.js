@@ -61,8 +61,42 @@
     $$('[data-site-author]').forEach(function (el) { el.textContent = s.author || ''; });
     $$('[data-site-year]').forEach(function (el) { el.textContent = new Date().getFullYear(); });
     $$('[data-site-footer]').forEach(function (el) { el.textContent = s.footer || ''; });
-    var d = $('[data-site-desc]');
+  
+/* 侧栏导航：由 site.json 的 nav 渲染，没有就用内置三项 */
+function applyNav() {
+  var el = document.getElementById('nav');
+  if (!el) return;
+  var page = S.page;
+  var nav = (S.site && S.site.nav && S.site.nav.length) ? S.site.nav : [
+    { t: '文章', h: 'index.html' },
+    { t: '归档', h: 'archive.html' },
+    { t: '关于', h: 'about.html' }
+  ];
+  el.innerHTML = nav.map(function (n) {
+    var h = n.h || '#';
+    var on = (h.indexOf('index.html') === 0 && page !== 'archive' && page !== 'about') ||
+             (h.indexOf('archive.html') === 0 && page === 'archive') ||
+             (h.indexOf('about.html') === 0 && page === 'about');
+    var ext = /^https?:/i.test(h);
+    return '<a class="nav-i' + (on ? ' on' : '') + '" href="' + esc(h) + '"' +
+      (ext ? ' target="_blank" rel="noopener"' : '') + '><i></i>' + esc(n.t || h) + '</a>';
+  }).join('');
+}
+
+/* 头像：assets/img/avatar.png 存在就换上，不存在保持渐变色块 */
+function applyAva() {
+  var a = document.querySelector('.ava');
+  var im = document.getElementById('ava');
+  if (!a || !im) return;
+  var v = (S.site && S.site.ver) ? ('?v=' + S.site.ver) : '';
+  var probe = new Image();
+  probe.onload = function () { im.src = probe.src; a.classList.add('has-img'); };
+  probe.src = 'assets/img/avatar.png' + v;
+}
+  var d = $('[data-site-desc]');
     if (d) d.setAttribute('content', s.subtitle || '');
+  applyNav();
+  applyAva();
   }
 
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
