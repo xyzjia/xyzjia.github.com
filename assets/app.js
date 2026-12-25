@@ -381,6 +381,17 @@ function applyAva() {
     $$('#modes button').forEach(function (b) { b.classList.toggle('on', b.dataset.mode === m); });
   }
 
+  /* 站点设置的默认外观：本地没手动选过时，用 site.json 里的 */
+  function applySiteLook() {
+    var hasH = false, hasM = false;
+    try {
+      hasH = !!localStorage.getItem('jx-hue');
+      hasM = !!localStorage.getItem('jx-theme');
+    } catch (e) {}
+    if (!hasH && S.site && S.site.hue) setHue(+S.site.hue);
+    if (!hasM && S.site && (S.site.theme === 'dark' || S.site.theme === 'light')) setMode(S.site.theme);
+  }
+
   function initLook() {
     var h = 315, mode = '';
     try {
@@ -489,7 +500,9 @@ function applyAva() {
     Array.prototype.forEach.call(body.querySelectorAll('a'), function (a) {
       a.addEventListener('click', function () {
         var sh = document.getElementById('tocSheet');
-        if (sh) sh.classList.remove('on');
+        if (sh) sh.style.display = 'none';
+        var sc = document.getElementById('scrim');
+        if (sc) sc.classList.remove('on');
       });
     });
   }
@@ -500,22 +513,30 @@ function applyAva() {
     var look = document.getElementById('look');
     var sheet = document.getElementById('tocSheet');
 
-    function openSide(v) {
-      if (!side) return;
-      side.classList.toggle('open', v);
-      if (scrim) scrim.classList.toggle('on', v);
+    function show(el, on, disp) {
+      if (!el) return;
+      el.style.display = on ? (disp || 'block') : 'none';
     }
-    function closeLook() { if (look) look.classList.remove('on'); }
+    function closeLook() { show(look, false); }
+    function closeSheet() { show(sheet, false); }
+    function scrimOn(v) { if (scrim) scrim.classList.toggle('on', v); }
 
+    // ☰ 收起/展开上面的卡片区，把正文顶上来
     var m = document.getElementById('tbMenu');
     if (m) m.addEventListener('click', function () {
-      openSide(!(side && side.classList.contains('open')));
+      if (!side) return;
+      var hidden = side.style.display === 'none';
+      side.style.display = hidden ? '' : 'none';
+      try { localStorage.setItem('jx-nav-hidden', hidden ? '0' : '1'); } catch (e) {}
     });
+    try {
+      if (side && localStorage.getItem('jx-nav-hidden') === '1') side.style.display = 'none';
+    } catch (e) {}
 
     if (scrim) scrim.addEventListener('click', function () {
-      openSide(false);
       closeLook();
-      if (sheet) sheet.classList.remove('on');
+      closeSheet();
+      scrimOn(false);
     });
 
     // 搜索：直接在顶栏下方展开一条输入框，不拉抽屉
@@ -523,13 +544,13 @@ function applyAva() {
     var tq = document.getElementById('tq');
     function openSearch() {
       if (!tbar) return;
-      tbar.classList.add('on');
+      tbar.style.display = 'flex';
       if (tq) { tq.focus(); }
     }
     var sBtn = document.getElementById('tbSearch');
     if (sBtn) sBtn.addEventListener('click', function () {
-      if (tbar && tbar.classList.contains('on')) {
-        tbar.classList.remove('on');
+      if (tbar && tbar.style.display === 'flex') {
+        tbar.style.display = 'none';
         if (S.page === 'list' && S.query) { S.query = ''; S.pageNo = 1; renderList(true); }
         return;
       }
@@ -537,7 +558,7 @@ function applyAva() {
     });
     var tqClose = document.getElementById('tqClose');
     if (tqClose) tqClose.addEventListener('click', function () {
-      if (tbar) tbar.classList.remove('on');
+      if (tbar) tbar.style.display = 'none';
       if (tq) tq.value = '';
       if (S.page === 'list' && S.query) { S.query = ''; S.pageNo = 1; renderList(true); }
     });
@@ -569,20 +590,22 @@ function applyAva() {
     var lBtn = document.getElementById('tbLook');
     if (lBtn) lBtn.addEventListener('click', function (e) {
       e.stopPropagation();
-      if (look) look.classList.toggle('on');
+      if (!look) return;
+      show(look, look.style.display !== 'block');
     });
     document.addEventListener('click', function (e) {
-      if (!look || !look.classList.contains('on')) return;
+      if (!look || look.style.display !== 'block') return;
       if (look.contains(e.target) || (lBtn && lBtn.contains(e.target))) return;
       closeLook();
     });
 
     var ftoc = document.getElementById('fabToc');
     if (ftoc) ftoc.addEventListener('click', function () {
-      if (sheet) sheet.classList.add('on');
+      show(sheet, true, 'flex');
+      scrimOn(true);
     });
     var tc = document.getElementById('tocClose');
-    if (tc) tc.addEventListener('click', function () { if (sheet) sheet.classList.remove('on'); });
+    if (tc) tc.addEventListener('click', function () { closeSheet(); scrimOn(false); });
 
     var fh = document.getElementById('fabHome');
     if (fh) fh.addEventListener('click', function () { location.href = 'index.html'; });
@@ -638,11 +661,12 @@ function applyAva() {
       S.query = q0;
       var tb0 = document.getElementById('tsearch');
       var tq0 = document.getElementById('tq');
-      if (tb0) tb0.classList.add('on');
+      if (tb0) tb0.style.display = 'flex';
       if (tq0) tq0.value = q0;
     }
     root = $('#view');
     loadData().then(function () {
+      applySiteLook();
       fillSide();
       bindSearch();
       if (S.single) {

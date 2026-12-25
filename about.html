@@ -6,8 +6,8 @@
 <meta name="description" content="" data-site-desc>
 <title>静写</title>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/style.css">
-<link rel="stylesheet" href="assets/qz.css">
+<link rel="stylesheet" href="assets/style.css?v=4340609">
+<link rel="stylesheet" href="assets/qz.css?v=4340609">
 </head>
 <body data-page="about">
 
@@ -20,7 +20,7 @@
 <button class="tb" id="tbSearch" type="button" aria-label="搜索"><svg viewBox="0 0 24 24" width="21" height="21"><circle cx="11" cy="11" r="6.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 16l4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
 <button class="tb" id="tbLook" type="button" aria-label="外观"><svg viewBox="0 0 24 24" width="21" height="21"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>
 </header>
-<div class="tsearch" id="tsearch">
+<div class="tsearch" id="tsearch" style="display:none">
 <input id="tq" type="search" placeholder="搜索文章…" autocomplete="off">
 <a class="ts-close" id="tqClose" role="button" tabindex="0">取消</a>
 </div>
@@ -28,14 +28,14 @@
 
 <div class="scrim" id="scrim"></div>
 
-<div class="look" id="look">
+<div class="look" id="look" style="display:none">
 <p class="tl">样式</p>
 <div class="modes" id="modes2"></div>
 <p class="tl">色相</p>
 <div class="sws" id="sws2"></div>
 </div>
 
-<div class="sheet" id="tocSheet">
+<div class="sheet" id="tocSheet" style="display:none">
 <div class="sheet-head"><b>文章目录</b><button id="tocClose" type="button" aria-label="关闭">×</button></div>
 <div class="sheet-body" id="tocBody"></div>
 </div>
@@ -80,7 +80,7 @@
   <span data-site-footer></span>
 </footer>
 
-<script src="assets/md.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/md.js?v=4340609"></script>
+<script src="assets/app.js?v=4340609"></script>
 </body>
 </html>
