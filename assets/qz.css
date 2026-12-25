@@ -257,7 +257,7 @@ html[data-theme="dark"] .pager .pgs button.on { color: #0c0c0e; }
   position: fixed; top: 60px; right: 10px; z-index: 72; display: none;
   width: 218px; padding: 12px 14px 14px; border-radius: 14px;
   background: var(--card); border: 1px solid var(--line);
-  box-shadow: 0 14px 34px hsl(var(--hue) 20% 30% / .18);
+  box-shadow: 0 14px 34px hsla(var(--hue), 20%, 30%, .18);
 }
 .look.on { display: block; }
 .look .tl { font-size: 11px; color: var(--muted); letter-spacing: 1px; margin: 2px 0 8px; }
@@ -269,7 +269,7 @@ html[data-theme="dark"] .pager .pgs button.on { color: #0c0c0e; }
   position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 72; display: none;
   flex-direction: column; max-height: 66vh; border-radius: 16px;
   background: var(--card); border: 1px solid var(--line);
-  box-shadow: 0 -10px 40px hsl(var(--hue) 20% 30% / .2);
+  box-shadow: 0 -10px 40px hsla(var(--hue), 20%, 30%, .2);
 }
 .sheet.on { display: flex; }
 .sheet-head {
@@ -300,7 +300,7 @@ html[data-theme="dark"] .pager .pgs button.on { color: #0c0c0e; }
 .fab {
   width: 46px; height: 46px; border: none; border-radius: 14px;
   display: grid; place-items: center; color: #fff; background: var(--accent);
-  box-shadow: 0 8px 20px hsl(var(--hue) 62% 46% / .32);
+  box-shadow: 0 8px 20px hsla(var(--hue), 62%, 46%, .32);
   transition: transform .14s;
 }
 .fab:active { transform: scale(.94); }
@@ -366,3 +366,46 @@ html[data-theme="dark"] .pager .pgs button.on { color: #0c0c0e; }
   background: var(--accent-soft); color: var(--accent);
 }
 .sheet-body a.lv3 i { background: transparent; color: var(--muted); }
+
+/* 顶栏内展开的搜索条（不用拉抽屉） */
+.tsearch { display: none; }
+@media (max-width: 900px) {
+  .tsearch {
+    display: none; position: fixed; left: 0; right: 0; top: 54px; z-index: 59;
+    padding: 8px 10px; background: var(--card); border-bottom: 1px solid var(--line);
+  }
+  .tsearch.on { display: flex; align-items: center; gap: 8px; }
+  .tsearch input {
+    flex: 1; height: 38px; padding: 0 14px; font-size: 14px; color: var(--ink);
+    background: var(--paper); border: 1px solid var(--line);
+    border-radius: 999px; outline: none; -webkit-appearance: none; appearance: none;
+  }
+  .tsearch input:focus { border-color: var(--accent); }
+  .tsearch .ts-close {
+    flex: 0 0 auto; padding: 8px 6px; font-size: 13px; color: var(--muted);
+    text-decoration: none; cursor: pointer;
+  }
+}
+
+/* 透明/半透明顶栏：滚下去才变实底 */
+@media (max-width: 900px) {
+  .topbar { background: transparent; border-bottom-color: transparent; }
+  .topbar.solid { background: var(--card); border-bottom-color: var(--line); }
+}
+
+/* ===== 保险层：只写最老实的语法，防止某些内核对新语法整条丢弃 ===== */
+@media (max-width: 900px) {
+  .topbar { display: flex !important; position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; height: 54px !important; z-index: 60 !important; }
+  .tb { -webkit-appearance: none !important; appearance: none !important; border: 0 !important; background: transparent !important; box-shadow: none !important; width: 40px !important; height: 40px !important; padding: 0 !important; display: flex !important; align-items: center !important; justify-content: center !important; color: #4a4440 !important; }
+  .side { transform: translateX(-105%) !important; transition: transform .26s ease !important; }
+  .side.open { transform: none !important; }
+  .fabs.hide { transform: translateY(150%) !important; opacity: 0 !important; }
+  .fab { width: 46px !important; height: 46px !important; border-radius: 14px !important; display: flex !important; align-items: center !important; justify-content: center !important; }
+  .side { position: fixed !important; left: 0 !important; top: 0 !important; bottom: 0 !important; width: 280px !important; max-width: 84vw !important; z-index: 65 !important; overflow-y: auto !important; }
+  .look { position: fixed !important; display: none !important; z-index: 72 !important; }
+  .look.on { display: block !important; }
+  .sheet { position: fixed !important; display: none !important; z-index: 72 !important; }
+  .sheet.on { display: flex !important; }
+  .fabs { position: fixed !important; right: 14px !important; bottom: 20px !important; z-index: 58 !important; }
+  .fab { -webkit-appearance: none !important; appearance: none !important; border: 0 !important; }
+}

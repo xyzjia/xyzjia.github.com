@@ -202,7 +202,7 @@ function applyAva() {
 
     // 文章尾部：标题 / 永久链接 / 作者 / 日期 / 协议 / 分享
     var purl = location.href.split('#')[0];
-    var lic = (S.site && S.site.license) || 'CC BY-NC-SA 4.0';
+    var lic = (S.site && S.site.license) || '保留所有权利';
     var who = (S.site && S.site.author) || (S.site && S.site.title) || '静写';
     html += '<section class="post-foot">';
     html += '<h3>' + esc(post.title) + '</h3>';
@@ -518,11 +518,53 @@ function applyAva() {
       if (sheet) sheet.classList.remove('on');
     });
 
+    // 搜索：直接在顶栏下方展开一条输入框，不拉抽屉
+    var tbar = document.getElementById('tsearch');
+    var tq = document.getElementById('tq');
+    function openSearch() {
+      if (!tbar) return;
+      tbar.classList.add('on');
+      if (tq) { tq.focus(); }
+    }
     var sBtn = document.getElementById('tbSearch');
     if (sBtn) sBtn.addEventListener('click', function () {
-      openSide(true);
-      setTimeout(function () { var q = document.getElementById('q'); if (q) q.focus(); }, 280);
+      if (tbar && tbar.classList.contains('on')) {
+        tbar.classList.remove('on');
+        if (S.page === 'list' && S.query) { S.query = ''; S.pageNo = 1; renderList(true); }
+        return;
+      }
+      openSearch();
     });
+    var tqClose = document.getElementById('tqClose');
+    if (tqClose) tqClose.addEventListener('click', function () {
+      if (tbar) tbar.classList.remove('on');
+      if (tq) tq.value = '';
+      if (S.page === 'list' && S.query) { S.query = ''; S.pageNo = 1; renderList(true); }
+    });
+    if (tq) {
+      tq.addEventListener('input', function () {
+        var v = tq.value.trim();
+        if (S.page === 'list') {
+          S.query = v;
+          S.pageNo = 1;
+          renderList(true);
+        }
+      });
+      // 其它页面里搜：带着关键词跳回列表页
+      tq.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && S.page !== 'list') {
+          location.href = 'index.html?q=' + encodeURIComponent(tq.value.trim());
+        }
+      });
+    }
+
+    // 顶栏滚下去才变实底
+    var tb = document.querySelector('.topbar');
+    window.addEventListener('scroll', function () {
+      if (!tb) return;
+      if ((window.scrollY || 0) > 8) tb.classList.add('solid');
+      else tb.classList.remove('solid');
+    }, { passive: true });
 
     var lBtn = document.getElementById('tbLook');
     if (lBtn) lBtn.addEventListener('click', function (e) {
@@ -590,6 +632,15 @@ function applyAva() {
   function boot() {
     initLook();
     initShell();
+    var q0 = '';
+    try { q0 = new URLSearchParams(location.search).get('q') || ''; } catch (e) {}
+    if (q0 && S.page === 'list') {
+      S.query = q0;
+      var tb0 = document.getElementById('tsearch');
+      var tq0 = document.getElementById('tq');
+      if (tb0) tb0.classList.add('on');
+      if (tq0) tq0.value = q0;
+    }
     root = $('#view');
     loadData().then(function () {
       fillSide();
