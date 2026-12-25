@@ -1,0 +1,8 @@
+{
+  "on": true,
+  "mode": "issues",
+  "repo": "xyzjia/xyzjia.github.com",
+  "label": "评论",
+  "worker": "",
+  "note": "mode=issues 零部署，留言存成 GitHub Issue（读者要登录 GitHub）；mode=worker 需先部署 workers/静写评论-worker.js，把地址填进 worker 字段，读者填名字就能发。on=false 可整站关闭评论。"
+}
