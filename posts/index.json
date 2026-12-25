@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-25 23:35:16",
+  "updated": "2026-12-25 23:39:00",
   "count": 2,
   "posts": [
     {
@@ -8,7 +8,7 @@
       "date": "2026-12-25",
       "tags": [],
       "summary": "",
-      "draft": true,
+      "draft": false,
       "words": 2,
       "reading": 1
     },
