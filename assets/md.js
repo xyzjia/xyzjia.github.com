@@ -50,6 +50,10 @@
 
   function render(md) {
     if (!md) return { html: '', toc: [] };
+    // 对齐块允许跨行：先压成单行，交给下面的逐行解析
+    md = String(md).replace(/<div\s+align="?(left|center|right)"?\s*>([\s\S]*?)<\/div>/g, function (_, dir, inner) {
+      return '<div align="' + dir + '">' + inner.replace(/\s*\n\s*/g, ' ').trim() + '</div>';
+    });
     var lines = String(md).replace(/\r\n?/g, '\n').split('\n');
     var out = [], toc = [], i = 0, usedIds = {};
     var para = [];
@@ -109,6 +113,14 @@
       // 分割线
       if (/^(\-\s*){3,}$|^(\*\s*){3,}$|^(_\s*){3,}$/.test(t.trim())) {
         flushPara(); out.push('<hr>'); i++; continue;
+      }
+
+      // 对齐块：<div align="center">内容</div> 独占一行（App 的对齐按钮生成）
+      var al = t.match(/^<div\s+align="?(left|center|right)"?\s*>([\s\S]*)<\/div>$/);
+      if (al) {
+        flushPara();
+        out.push('<p style="text-align:' + al[1] + '">' + inline(esc(al[2])) + '</p>');
+        i++; continue;
       }
 
       // 标题

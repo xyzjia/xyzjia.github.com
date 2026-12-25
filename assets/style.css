@@ -400,3 +400,7 @@ img { max-width: 100%; height: auto; }
 }
 
 .cm-send[disabled] { opacity: 0.55; cursor: default; }
+
+/* 对齐段落里的图片跟着走 */
+.md p[style*="text-align:center"] img{margin-left:auto;margin-right:auto;display:block}
+.md p[style*="text-align:right"] img{margin-left:auto;margin-right:0;display:block}
