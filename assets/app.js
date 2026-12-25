@@ -249,15 +249,26 @@
     }
     mount('<div class="empty">载入中…</div>');
     fetch('posts/' + encodeURIComponent(slug) + '.md', { cache: 'no-cache' })
-      .then(function (r) { if (!r.ok) throw 0; return r.text(); })
+      .then(function (r) {
+        if (!r.ok) { var e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
+        return r.text();
+      })
       .then(function (txt) {
         var body = txt;
         var m = txt.match(/^\uFEFF?---\n[\s\S]*?\n---\n?/);
         if (m) body = txt.slice(m[0].length);
+        if (!body.trim()) body = '\n\n*这篇还没有正文，只有标题和属性。*';
         mount(viewArticle(meta, body));
         mountComments(slug);
       })
-      .catch(function () { mount('<div class="empty">文章读取失败。</div>'); });
+      .catch(function (e) {
+        var st = e && e.status ? 'HTTP ' + e.status : '网络错误';
+        mount(
+          '<div class="empty">正文没取到：<code>posts/' + esc(slug) + '.md</code>（' + st + '）。' +
+          '<br>若仓库里这个文件确实存在，多半是站点根目录缺 <code>.nojekyll</code>，' +
+          'Pages 把 .md 编译成了 .html。</div>'
+        );
+      });
   }
 
   /* 单文件模式的路由 */
