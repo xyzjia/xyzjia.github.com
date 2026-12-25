@@ -6,5 +6,20 @@
   "author": "就是我呀",
   "footer": "由「静写」驱动",
   "about": "这里是我的自留地。",
+  "nav": [
+    {
+      "t": "文章",
+      "h": "index.html"
+    },
+    {
+      "t": "归档",
+      "h": "archive.html"
+    },
+    {
+      "t": "关于",
+      "h": "about.html"
+    }
+  ],
+  "ver": 1798219081901,
   "perPage": 10
 }
