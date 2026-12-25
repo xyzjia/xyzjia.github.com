@@ -40,7 +40,7 @@
     } else {
       p = Promise.all([
         getJSON('posts/index.json').catch(function () { return { posts: [] }; }),
-        getJSON('assets/site.json').catch(function () { return {}; })
+        getJSON('assets/site.json?t=' + Date.now()).catch(function () { return {}; })
       ]).then(function (r) {
         S.posts = (r[0].posts || []).filter(function (x) { return !x.draft; });
         S.site = r[1] || {};
@@ -185,6 +185,7 @@ function applyAva() {
 
   function viewArticle(post, body) {
     var r = MD.render(body || '');
+    S.toc = r.toc || [];
     var html = '<article class="article">';
     html += '<a class="back" href="' + (S.single ? '#/' : 'index.html') + '">← 返回列表</a>';
     html += '<h1 class="title">' + esc(post.title) + '</h1>';
@@ -198,6 +199,23 @@ function applyAva() {
       html += '</nav>';
     }
     html += '<div class="md">' + r.html + '</div>';
+
+    // 文章尾部：标题 / 永久链接 / 作者 / 日期 / 协议 / 分享
+    var purl = location.href.split('#')[0];
+    var lic = (S.site && S.site.license) || 'CC BY-NC-SA 4.0';
+    var who = (S.site && S.site.author) || (S.site && S.site.title) || '静写';
+    html += '<section class="post-foot">';
+    html += '<h3>' + esc(post.title) + '</h3>';
+    html += '<div class="pf-url">' + esc(purl) + '</div>';
+    html += '<div class="pf-grid">';
+    html += '<div><span>作者</span><b>' + esc(who) + '</b></div>';
+    html += '<div><span>发布于</span><b>' + esc(post.date || '') + '</b></div>';
+    html += '<div class="w"><span>许可协议</span><b>' + esc(lic) + '</b></div>';
+    html += '</div>';
+    html += '<button class="pf-share" id="pfShare" data-t="' + esc(post.title) + '" data-u="' + esc(purl) + '">' +
+      '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M8.6 13.4l6.8 3.9M15.4 6.7L8.6 10.6" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round"/><circle cx="17.5" cy="5.5" r="2.6" stroke="currentColor" stroke-width="1.7" fill="none"/><circle cx="6.5" cy="12" r="2.6" stroke="currentColor" stroke-width="1.7" fill="none"/><circle cx="17.5" cy="18.5" r="2.6" stroke="currentColor" stroke-width="1.7" fill="none"/></svg>' +
+      '<span>分享文章</span></button>';
+    html += '</section>';
 
     // 上一篇 / 下一篇（列表按时间倒序，[1] 是更早）
     var idx = S.posts.findIndex(function (x) { return x.slug === post.slug; });
@@ -214,6 +232,7 @@ function applyAva() {
   }
 
   function viewArchive() {
+    S.toc = [];
     var by = {};
     S.posts.forEach(function (p) {
       var y = dateParts(p.date).y || '未标日期';
@@ -235,6 +254,7 @@ function applyAva() {
   }
 
   function viewAbout() {
+    S.toc = [];
     var a = S.site.about || '';
     var html = '<section class="about"><h1>关于</h1>';
     html += a ? '<div class="md">' + MD.render(a).html + '</div>' : '<div class="empty">还没写简介。</div>';
@@ -249,6 +269,7 @@ function applyAva() {
   function mount(html, keepScroll) {
     root.innerHTML = html;
     bindCodeCopy();
+    fillToc();
     if (!keepScroll) window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
   }
 
@@ -278,7 +299,7 @@ function applyAva() {
     bar.style.width = Math.min(100, Math.max(0, pct)) + '%';
   }
 
-  function renderList(keepScroll) { mount(viewList(), keepScroll); bindPager(); }
+  function renderList(keepScroll) { S.toc = []; mount(viewList(), keepScroll); bindPager(); }
 
   function bindPager() {
     $$('.pager button', root).forEach(function (b) {
@@ -351,7 +372,7 @@ function applyAva() {
   function setHue(h) {
     document.documentElement.style.setProperty('--hue', h);
     try { localStorage.setItem('jx-hue', h); } catch (e) {}
-    $$('#sws .sw').forEach(function (b) { b.classList.toggle('on', +b.dataset.hue === +h); });
+    $$('.sw').forEach(function (b) { b.classList.toggle('on', +b.dataset.hue === +h); });
   }
 
   function setMode(m) {
@@ -372,8 +393,9 @@ function applyAva() {
     setHue(h);
     setMode(mode);
 
-    var sws = $('#sws');
-    if (sws && !sws.childNodes.length) {
+    ['#sws', '#sws2'].forEach(function (sel) {
+      var sws = $(sel);
+      if (!sws || sws.childNodes.length) return;
       HUES.forEach(function (x) {
         var b = document.createElement('button');
         b.type = 'button';
@@ -384,10 +406,11 @@ function applyAva() {
         b.addEventListener('click', function () { setHue(x); });
         sws.appendChild(b);
       });
-    }
+    });
 
-    var modes = $('#modes');
-    if (modes && !modes.childNodes.length) {
+    ['#modes', '#modes2'].forEach(function (sel) {
+      var modes = $(sel);
+      if (!modes || modes.childNodes.length) return;
       [['light', '☀ 亮'], ['dark', '☾ 暗']].forEach(function (pair) {
         var b = document.createElement('button');
         b.type = 'button';
@@ -396,8 +419,8 @@ function applyAva() {
         b.addEventListener('click', function () { setMode(pair[0]); });
         modes.appendChild(b);
       });
-    }
-    $$('#sws .sw').forEach(function (b) { b.classList.toggle('on', +b.dataset.hue === +h); });
+    });
+    $$('.sw').forEach(function (b) { b.classList.toggle('on', +b.dataset.hue === +h); });
     $$('#modes button').forEach(function (b) {
       b.classList.toggle('on', b.dataset.mode === document.documentElement.getAttribute('data-theme'));
     });
@@ -447,8 +470,126 @@ function applyAva() {
 
   /* ---------- 启动 ---------- */
 
+
+  /* ---------- 手机外框：顶栏、抽屉、外观浮层、目录弹层、右下浮动键 ---------- */
+  function fillToc() {
+    var body = document.getElementById('tocBody');
+    var btn = document.getElementById('fabToc');
+    var list = S.toc || [];
+    if (!body) return;
+    if (!list.length) {
+      body.innerHTML = '<div class="empty">这篇没有小标题，直接滑吧</div>';
+      if (btn) btn.style.display = 'none';
+      return;
+    }
+    if (btn) btn.style.display = '';
+    body.innerHTML = list.map(function (t, i) {
+      return '<a class="lv' + t.level + '" href="#' + t.id + '"><i>' + (i + 1) + '</i><span>' + esc(t.text) + '</span></a>';
+    }).join('');
+    Array.prototype.forEach.call(body.querySelectorAll('a'), function (a) {
+      a.addEventListener('click', function () {
+        var sh = document.getElementById('tocSheet');
+        if (sh) sh.classList.remove('on');
+      });
+    });
+  }
+
+  function initShell() {
+    var side = document.querySelector('.side');
+    var scrim = document.getElementById('scrim');
+    var look = document.getElementById('look');
+    var sheet = document.getElementById('tocSheet');
+
+    function openSide(v) {
+      if (!side) return;
+      side.classList.toggle('open', v);
+      if (scrim) scrim.classList.toggle('on', v);
+    }
+    function closeLook() { if (look) look.classList.remove('on'); }
+
+    var m = document.getElementById('tbMenu');
+    if (m) m.addEventListener('click', function () {
+      openSide(!(side && side.classList.contains('open')));
+    });
+
+    if (scrim) scrim.addEventListener('click', function () {
+      openSide(false);
+      closeLook();
+      if (sheet) sheet.classList.remove('on');
+    });
+
+    var sBtn = document.getElementById('tbSearch');
+    if (sBtn) sBtn.addEventListener('click', function () {
+      openSide(true);
+      setTimeout(function () { var q = document.getElementById('q'); if (q) q.focus(); }, 280);
+    });
+
+    var lBtn = document.getElementById('tbLook');
+    if (lBtn) lBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (look) look.classList.toggle('on');
+    });
+    document.addEventListener('click', function (e) {
+      if (!look || !look.classList.contains('on')) return;
+      if (look.contains(e.target) || (lBtn && lBtn.contains(e.target))) return;
+      closeLook();
+    });
+
+    var ftoc = document.getElementById('fabToc');
+    if (ftoc) ftoc.addEventListener('click', function () {
+      if (sheet) sheet.classList.add('on');
+    });
+    var tc = document.getElementById('tocClose');
+    if (tc) tc.addEventListener('click', function () { if (sheet) sheet.classList.remove('on'); });
+
+    var fh = document.getElementById('fabHome');
+    if (fh) fh.addEventListener('click', function () { location.href = 'index.html'; });
+
+    var ft = document.getElementById('fabTop');
+    if (ft) ft.addEventListener('click', function () {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    // 下划收起、上划出现
+    var fab = document.getElementById('fabs');
+    var last = window.scrollY || 0;
+    window.addEventListener('scroll', function () {
+      var y = window.scrollY || 0;
+      if (!fab) return;
+      if (y < 220) fab.classList.add('hide');
+      else if (y > last + 6) fab.classList.add('hide');
+      else if (y < last - 6) fab.classList.remove('hide');
+      last = y;
+    }, { passive: true });
+
+    // 分享：能调系统分享就调，不能就复制链接
+    document.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('#pfShare') : null;
+      if (!b) return;
+      var t = b.getAttribute('data-t') || document.title;
+      var u = b.getAttribute('data-u') || location.href;
+      var label = b.querySelector('span');
+      if (navigator.share) {
+        navigator.share({ title: t, url: u }).catch(function () {});
+        return;
+      }
+      var done = function () {
+        if (label) {
+          label.textContent = '链接已复制';
+          setTimeout(function () { label.textContent = '分享文章'; }, 1600);
+        }
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(u).then(done).catch(done);
+      } else {
+        done();
+      }
+    });
+  }
+
   function boot() {
     initLook();
+    initShell();
     root = $('#view');
     loadData().then(function () {
       fillSide();

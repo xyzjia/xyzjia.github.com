@@ -13,6 +13,35 @@
 
 <div class="progress"></div>
 
+<header class="topbar">
+<button class="tb" id="tbMenu" type="button" aria-label="菜单"><svg viewBox="0 0 24 24" width="21" height="21"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+<a class="tb-name" href="index.html" data-site-title>静写</a>
+<span class="tb-gap"></span>
+<button class="tb" id="tbSearch" type="button" aria-label="搜索"><svg viewBox="0 0 24 24" width="21" height="21"><circle cx="11" cy="11" r="6.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 16l4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+<button class="tb" id="tbLook" type="button" aria-label="外观"><svg viewBox="0 0 24 24" width="21" height="21"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>
+</header>
+
+<div class="scrim" id="scrim"></div>
+
+<div class="look" id="look">
+<p class="tl">样式</p>
+<div class="modes" id="modes2"></div>
+<p class="tl">色相</p>
+<div class="sws" id="sws2"></div>
+</div>
+
+<div class="sheet" id="tocSheet">
+<div class="sheet-head"><b>文章目录</b><button id="tocClose" type="button" aria-label="关闭">×</button></div>
+<div class="sheet-body" id="tocBody"></div>
+</div>
+
+<div class="fabs hide" id="fabs">
+<button class="fab" id="fabToc" type="button" aria-label="文章目录"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M8 7h12M8 12h12M8 17h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="4.5" cy="7" r="1.2" fill="currentColor"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor"/><circle cx="4.5" cy="17" r="1.2" fill="currentColor"/></svg></button>
+<button class="fab" id="fabHome" type="button" aria-label="回首页"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></button>
+<button class="fab" id="fabTop" type="button" aria-label="回到顶部"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M6 14.5 12 8.5l6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+</div>
+
+
 <div class="grid">
   <aside class="side">
     <div class="card profile">
