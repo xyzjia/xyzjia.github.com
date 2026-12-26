@@ -606,11 +606,14 @@ function applyAva() {
       closeSheet();
       closeTags();
     }
-    if (m) m.addEventListener('click', function () {
+    function toggleSide() {
       if (!side) return;
       if (side.classList.contains('open')) closeSide();
       else openSide();
-    });
+    }
+    if (m) m.addEventListener('click', toggleSide);
+    var fmm = document.getElementById('fabMenu');
+    if (fmm) fmm.addEventListener('click', toggleSide);
 
     // 标签浮层
     var tagpop = document.getElementById('tagpop');
