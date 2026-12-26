@@ -35,7 +35,7 @@ html[data-theme="dark"] {
   --shadow: none;
 }
 
-body { background: var(--paper); transition: background .22s, color .22s; padding-top: 72px; }
+body { background: var(--paper); transition: background .22s, color .22s; padding-top: 0; }
 
 /* 进度条已按用户要求移除 */
 .progress { display: none !important; }
@@ -255,7 +255,7 @@ html[data-theme="dark"] .pager .pgs button.on { color: #0c0c0e; }
 
 /* ================= 顶栏（桌面手机都常驻，导航就在这一条里） ================= */
 .topbar {
-  display: flex; position: fixed; top: 0; left: 0; right: 0; height: 52px; z-index: 60;
+  display: flex; position: sticky; top: 0; height: 52px; z-index: 60;
   align-items: center; padding: 0 10px; gap: 4px;
   background: var(--card); border-bottom: 1px solid var(--line);
   -webkit-box-sizing: border-box; box-sizing: border-box;
@@ -386,7 +386,7 @@ html[data-theme="dark"] .pager .pgs button.on { color: #0c0c0e; }
 .pf-share:active { opacity: .85; }
 
 @media (max-width: 900px) {
-  body { padding-top: 52px; }
+  body { padding-top: 0; }
 
   .topbar { padding: 0 4px; gap: 0; background: transparent; border-bottom-color: transparent; }
   .topbar.solid { background: var(--card); border-bottom-color: var(--line); box-shadow: none; }
@@ -440,7 +440,7 @@ html[data-theme="dark"] .pager .pgs button.on { color: #0c0c0e; }
 
 /* ===== 保险层：最老实的语法，防止带新语法的整条规则被内核丢弃 ===== */
 @media (max-width: 900px) {
-  .topbar { display: flex !important; position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; height: 52px !important; z-index: 60 !important; }
+  .topbar { display: flex !important; position: sticky !important; top: 0 !important; height: 52px !important; z-index: 60 !important; box-sizing: border-box !important; }
   .tb { -webkit-appearance: none !important; appearance: none !important; border: 0 !important; background: transparent !important; box-shadow: none !important; width: 38px !important; height: 38px !important; padding: 0 !important; display: flex !important; align-items: center !important; justify-content: center !important; }
   #tbMenu { display: flex !important; }
   .side { position: fixed !important; top: 52px !important; bottom: 0 !important; left: 0 !important; z-index: 64 !important; overflow-y: auto !important; }
