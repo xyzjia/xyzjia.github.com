@@ -1,6 +1,6 @@
 {
-  "updated": "2026-12-26 14:42:15",
-  "count": 5,
+  "updated": "2026-12-26 14:42:30",
+  "count": 4,
   "posts": [
     {
       "slug": "2",
@@ -24,18 +24,6 @@
       "draft": false,
       "words": 656,
       "reading": 2
-    },
-    {
-      "slug": "1",
-      "title": "我呀",
-      "date": "2026-12-25",
-      "tags": [
-        "666"
-      ],
-      "summary": "",
-      "draft": false,
-      "words": 4,
-      "reading": 1
     },
     {
       "slug": "写作约定",
