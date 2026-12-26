@@ -288,7 +288,18 @@
   function hcbPageFor(slug) {
     var base = (cfg.hcbPage || '').trim();
     if (base) return base.replace(/\/+$/, '') + '/' + slug;
-    return location.origin + '/p/' + slug;
+    /* 用站点真实的文章地址，别拼一个不存在的 /p/xxx —— 那样后台点不进文章。
+       多页模式是 post.html?p=文章名，单页模式是 #/p/文章名。 */
+    try {
+      var q = new URLSearchParams(location.search);
+      if (q.get('p') === slug) {
+        return location.origin + location.pathname + '?p=' + encodeURIComponent(slug);
+      }
+    } catch (e) {}
+    if (location.hash.indexOf('#/p/') === 0) {
+      return location.origin + location.pathname + '#/p/' + encodeURIComponent(slug);
+    }
+    return location.origin + '/post.html?p=' + encodeURIComponent(slug);
   }
 
   function mountHcb(slug) {
