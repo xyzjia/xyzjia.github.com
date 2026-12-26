@@ -197,78 +197,6 @@
     return wrap;
   }
 
-  /* ---------- Twikoo：第三方动态评论，脚本自托管在同域 ---------- */
-  /* comments.json 里把 twikoo 填成服务端地址（如 https://xxx.edgeone.app）即启用；
-     留空则退回下面的 issues / worker 两种自研模式。 */
-
-  var TK_JS = 'assets/twikoo.min.js';
-  var TK_CSS = 'assets/twikoo.css';
-  var tkLoading = null;
-
-  function tkEnabled() {
-    return !!(cfg && cfg.twikoo && String(cfg.twikoo).trim());
-  }
-
-  /* 注意：容器 id 不能叫 twikoo。浏览器会把 id 暴露成 window.twikoo，
-     那样 window.twikoo 就变成 DOM 元素，库本身反而挂不上去。 */
-  var TK_HOST = 'jx-tk';
-
-  function tkReady() {
-    return !!(window.twikoo && typeof window.twikoo.init === 'function');
-  }
-
-  function loadTwikoo() {
-    if (tkReady()) return Promise.resolve();
-    if (tkLoading) return tkLoading;
-    tkLoading = new Promise(function (resolve, reject) {
-      if (!document.querySelector('link[data-twikoo-css]')) {
-        var l = document.createElement('link');
-        l.rel = 'stylesheet';
-        l.href = TK_CSS;
-        l.setAttribute('data-twikoo-css', '1');
-        document.head.appendChild(l);
-      }
-      if (!document.getElementById('twikoo-lib')) {
-        var s = document.createElement('script');
-        s.id = 'twikoo-lib';
-        s.src = TK_JS;
-        s.async = true;
-        s.onerror = function () { reject(new Error('twikoo 脚本加载失败')); };
-        document.head.appendChild(s);
-      }
-      /* 不依赖 onload 时序，直接轮询到 init 可调用为止 */
-      var waited = 0;
-      var timer = setInterval(function () {
-        if (tkReady()) { clearInterval(timer); resolve(); return; }
-        waited += 60;
-        if (waited > 10000) { clearInterval(timer); tkLoading = null; reject(new Error('twikoo 加载超时')); }
-      }, 60);
-    });
-    return tkLoading;
-  }
-
-  function mountTwikoo(slug) {
-    var box = ensureBox();
-    box.innerHTML = '';
-    var holder = el('div');
-    holder.id = TK_HOST;
-    box.appendChild(holder);
-    loadTwikoo().then(function () {
-      global.twikoo.init({
-        envId: String(cfg.twikoo).trim().replace(/\/+$/, ''),
-        el: '#' + TK_HOST,
-        path: '/post/' + slug,
-        lang: cfg.twikooLang || 'zh-CN',
-        cssVars: {
-          '--twikoo-bg': 'transparent'
-        }
-      });
-    }).catch(function (e) {
-      box.innerHTML = '';
-      box.appendChild(el('div', 'cm-empty', '评论没加载出来：' + (e && e.message ? e.message : e)));
-    });
-  }
-
   /* ---------- HTML Comment Box：国外免费留言板，零注册 ---------- */
   /* comments.json 里填了 hcbMod 就启用。留言存在 htmlcommentbox.com，
      访客不用登录任何账号，页内写完点发送就出现。
@@ -375,7 +303,6 @@
   function refresh(slug) {
     var box = ensureBox();
     if (!cfg || cfg.on === false) return;
-    if (tkEnabled()) return mountTwikoo(slug);
     if (hcbModId()) return mountHcb(slug);
     var mode = cfg.mode === 'worker' ? 'worker' : 'issues';
     box.innerHTML = '';
