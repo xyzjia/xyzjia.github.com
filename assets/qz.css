@@ -452,3 +452,20 @@ html[data-theme="dark"] .pager .pgs button.on { color: #0c0c0e; }
   .fabs.hide { transform: translateY(150%) !important; opacity: 0 !important; }
   .fab { -webkit-appearance: none !important; appearance: none !important; border: 0 !important; width: 46px !important; height: 46px !important; border-radius: 14px !important; display: flex !important; align-items: center !important; justify-content: center !important; }
 }
+
+/* ===== Twikoo 评论（第三方，脚本自托管）===== */
+#twikoo { font-family: inherit; font-size: 14px; }
+#twikoo .tk-submit,
+#twikoo .tk-input,
+#twikoo textarea,
+#twikoo .tk-action-icon,
+#twikoo .tk-row-actions-start .tk-owo-emotion { border-radius: 10px; }
+#twikoo .tk-comments-title,
+#twikoo .tk-nick,
+#twikoo .tk-content { color: var(--ink, #1c1c1e); }
+#twikoo .tk-time,
+#twikoo .tk-nick-link { color: var(--muted, #8a8a8e); }
+
+/* ===== 留言板 iframe（HTML Comment Box 装在 assets/hcb.html 里）===== */
+.cm-hcb { margin-top: 2px; }
+.cm-hcb-frame { display: block; width: 100%; border: 0; background: transparent; overflow: hidden; }

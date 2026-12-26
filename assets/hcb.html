@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>留言</title>
+<style>
+  :root{
+    --hue: 315;
+    --ink: #1c1c1e;
+    --muted: #8a8a8e;
+    --line: #e8e4e6;
+    --card: #ffffff;
+    --soft: #f7f4f6;
+    --accent: hsl(var(--hue), 62%, 46%);
+  }
+  html[data-theme="dark"]{
+    --ink: #ececf0;
+    --muted: #94949a;
+    --line: #2e2e33;
+    --card: #17171a;
+    --soft: #1e1e22;
+    --accent: hsl(var(--hue), 70%, 64%);
+  }
+  html, body { margin: 0; padding: 0; background: transparent; }
+  body{
+    font: 14px/1.7 -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    color: var(--ink);
+    padding: 0 0 6px;
+    -webkit-text-size-adjust: 100%;
+  }
+  a { color: var(--accent); }
+
+  /* ---- 覆盖 HCB 自带那套 bootstrap 皮肤 ---- */
+  #HCB_comment_box h3:empty,
+  #HCB_comment_box .home-desc,
+  #HCB_comment_box a[href*="rss_clean"],
+  #HCB_comment_box #hcb_file_label,
+  #HCB_comment_box .hcb-shadow-t,
+  #HCB_comment_box .hcb-shadow-b,
+  #HCB_comment_box .hcb-shadow-clear { display: none !important; }
+
+  #HCB_comment_box{
+    font-family: inherit !important;
+    letter-spacing: 0 !important;
+    display: block !important;
+    height: auto !important;
+  }
+  #HCB_comment_box h3{ display: none !important; }
+
+  #HCB_comment_box .hcb-wrapper,
+  #HCB_comment_box .hcb-wrapper-half{ margin-bottom: 9px !important; }
+  #HCB_comment_box #hcb_form_name_container{ border: 1px solid var(--line) !important; border-radius: 10px !important; background: var(--soft) !important; overflow: hidden; }
+  #HCB_comment_box #hcb_form_name{
+    width: 100% !important; box-sizing: border-box !important;
+    border: 0 !important; outline: 0 !important; background: transparent !important;
+    font-family: inherit !important; font-size: 14px !important; color: var(--ink) !important;
+    padding: 10px 12px !important; margin: 0 !important;
+  }
+  #HCB_comment_box #hcb_form_content{
+    width: 100% !important; box-sizing: border-box !important;
+    border: 1px solid var(--line) !important; border-radius: 10px !important;
+    background: var(--soft) !important; color: var(--ink) !important;
+    font-family: inherit !important; font-size: 14px !important; line-height: 1.7 !important;
+    padding: 10px 12px !important; margin: 0 !important; resize: vertical; min-height: 88px;
+  }
+  #HCB_comment_box #hcb_form_content:focus,
+  #HCB_comment_box #hcb_form_name_container:focus-within{ border-color: var(--accent) !important; }
+
+  #HCB_comment_box input.btn,
+  #HCB_comment_box .btn{
+    font-family: inherit !important; font-size: 13px !important; font-weight: 500 !important;
+    border: 1px solid var(--accent) !important; border-radius: 9px !important;
+    background: var(--accent) !important; color: #fff !important;
+    padding: 7px 16px !important; margin: 2px 8px 0 0 !important;
+    box-shadow: none !important; text-shadow: none !important; cursor: pointer;
+    letter-spacing: 0 !important;
+  }
+  html[data-theme="dark"] #HCB_comment_box input.btn,
+  html[data-theme="dark"] #HCB_comment_box .btn{ color: #101014 !important; }
+  #HCB_comment_box .btn-secondary{ display: none !important; }
+
+  #HCB_comment_box .admin-link img{ width: 15px; height: 15px; opacity: .38; }
+  #HCB_comment_box .admin-link img:hover{ opacity: .8; }
+
+  #HCB_comment_box #no_comments,
+  #HCB_comment_box .hcb-comment-body ~ *{ color: var(--muted); }
+  #HCB_comment_box #no_comments{ font-size: 13.5px; color: var(--muted); margin: 18px 0 4px; }
+
+  #HCB_comment_box #comments_list{ flex: none !important; overflow: visible !important; padding: 0 !important; margin-top: 18px; }
+  #HCB_comment_box .comment{
+    margin: 0 0 16px !important; padding: 12px 14px !important;
+    border: 1px solid var(--line) !important; border-radius: 12px !important;
+    background: var(--card) !important;
+  }
+  #HCB_comment_box .comment a,
+  #HCB_comment_box .comment .hcb-comment-name,
+  #HCB_comment_box .comment b{ color: var(--ink) !important; font-weight: 600 !important; }
+  #HCB_comment_box .comment .date{ font-size: 11.5px !important; color: var(--muted) !important; }
+  #HCB_comment_box .hcb-comment-body{ font-size: 14px !important; line-height: 1.75 !important; color: var(--ink) !important; margin: 6px 0 0 !important; }
+  #HCB_comment_box .hcb-comment-tb button{ font-family: inherit !important; font-size: 12px !important; color: var(--muted) !important; font-weight: 500 !important; }
+  #HCB_comment_box .hcb-comment-tb button:hover{ color: var(--accent) !important; }
+  #HCB_comment_box .approval-msg{ font-size: 12.5px; color: var(--accent); font-style: normal; }
+  #HCB_comment_box #hcb_msg:empty{ display: none; }
+  #HCB_comment_box .hcb-err{ color: #d8384a !important; font-size: 13px; }
+  #HCB_comment_box .hcb-footer,
+  #HCB_comment_box #hcb_pager{ font-size: 12.5px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div id="HCB_comment_box"></div>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var page = q.get('p') || '';
+  var mod = q.get('m') || '';
+  var opts = q.get('o') || '16798';
+  var num = q.get('n') || '10';
+  var dark = q.get('d') === '1';
+  var hue = q.get('h') || '';
+  var bg = q.get('bg') || '';
+
+  if (dark) document.documentElement.setAttribute('data-theme', 'dark');
+  if (hue) document.documentElement.style.setProperty('--hue', hue);
+  if (bg) document.body.style.background = bg;
+
+  if (!page || !mod) {
+    document.getElementById('HCB_comment_box').textContent = '留言板还没配置好';
+    return;
+  }
+
+  var host = location.origin + location.pathname;
+
+  /* hcb_user 只在未定义处生效，所以这里预设的值会覆盖它自带的英文 */
+  window.hcb_user = {
+    PAGE: page,
+    comments_header: '',
+    name_label: '你的名字',
+    content_label: '说点什么…',
+    submit: '发送',
+    add: '写一条',
+    again: '再写一条',
+    no_comments_msg: '还没人说话，说第一句吧。',
+    said: '：',
+    reply: '回复',
+    like: '赞',
+    flag: '举报',
+    rss: '',
+    add_image: '',
+    website_label: '网址',
+    email_label: '邮箱',
+    anonymous: '匿名',
+    prev_page: '上一页',
+    next_page: '下一页',
+    showing: '第',
+    to: '到',
+    within_the_last_minute: '刚刚',
+    minutes_ago: '分钟前',
+    hours_ago: '小时前',
+    days_ago: '天前',
+    msg_thankyou: '发出去了，谢谢。',
+    msg_approval: '已提交，等站长过一眼。',
+    msg_approval_required: '已提交，等站长过一眼。',
+    are_you_sure: '确定？',
+    err_comment_empty: '先写点什么。',
+    err_too_frequent: '发太快了，歇一下再发。',
+    err_bad_email: '邮箱格式不对。',
+    err_bad_html: '内容里有不认的标签。',
+    err_denied: '没发出去，可能被拦了。',
+    err_unknown: '出了点问题，再试一次。',
+    err_spam: '被当成垃圾评论了。',
+    MAX_CHARS: 2000
+  };
+  /* 让 HCB 的回跳地址落在自己的框架里 */
+  window.hcb_user.REFER = host;
+
+  var s = document.createElement('script');
+  s.type = 'text/javascript';
+  s.src = 'https://www.htmlcommentbox.com/jread?page=' + encodeURIComponent(page).replace(/\+/g, '%2B')
+    + '&mod=' + encodeURIComponent(mod)
+    + '&opts=' + encodeURIComponent(opts)
+    + '&num=' + encodeURIComponent(num)
+    + '&ts=' + Date.now();
+  s.onerror = function () {
+    var b = document.getElementById('HCB_comment_box');
+    if (b && !b.querySelector('#hcb_form')) {
+      b.innerHTML = '<p style="color:#8a8a8e;font-size:13.5px;margin:14px 0">留言板没连上，过一会儿刷新试试。</p>';
+    }
+  };
+  document.head.appendChild(s);
+})();
+</script>
+</body>
+</html>

@@ -8,5 +8,6 @@
   "mode": "issues",
   "repo": "xyzjia/xyzjia.github.com",
   "label": "评论",
-  "worker": ""
+  "worker": "",
+  "note": "默认用 HTML Comment Box：hcbMod 留空即关闭。hcbPage 留空时按「当前域名/p/文章名」分板，填了就固定前缀。twikoo 填服务端地址可切换成 Twikoo。hcbMod 和 twikoo 都留空时，退回自研模式：mode=issues 走 GitHub Issue，mode=worker 走 Cloudflare Worker。on=false 整站关评论。"
 }

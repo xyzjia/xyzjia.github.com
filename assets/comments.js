@@ -197,11 +197,175 @@
     return wrap;
   }
 
+  /* ---------- Twikoo：第三方动态评论，脚本自托管在同域 ---------- */
+  /* comments.json 里把 twikoo 填成服务端地址（如 https://xxx.edgeone.app）即启用；
+     留空则退回下面的 issues / worker 两种自研模式。 */
+
+  var TK_JS = 'assets/twikoo.min.js';
+  var TK_CSS = 'assets/twikoo.css';
+  var tkLoading = null;
+
+  function tkEnabled() {
+    return !!(cfg && cfg.twikoo && String(cfg.twikoo).trim());
+  }
+
+  /* 注意：容器 id 不能叫 twikoo。浏览器会把 id 暴露成 window.twikoo，
+     那样 window.twikoo 就变成 DOM 元素，库本身反而挂不上去。 */
+  var TK_HOST = 'jx-tk';
+
+  function tkReady() {
+    return !!(window.twikoo && typeof window.twikoo.init === 'function');
+  }
+
+  function loadTwikoo() {
+    if (tkReady()) return Promise.resolve();
+    if (tkLoading) return tkLoading;
+    tkLoading = new Promise(function (resolve, reject) {
+      if (!document.querySelector('link[data-twikoo-css]')) {
+        var l = document.createElement('link');
+        l.rel = 'stylesheet';
+        l.href = TK_CSS;
+        l.setAttribute('data-twikoo-css', '1');
+        document.head.appendChild(l);
+      }
+      if (!document.getElementById('twikoo-lib')) {
+        var s = document.createElement('script');
+        s.id = 'twikoo-lib';
+        s.src = TK_JS;
+        s.async = true;
+        s.onerror = function () { reject(new Error('twikoo 脚本加载失败')); };
+        document.head.appendChild(s);
+      }
+      /* 不依赖 onload 时序，直接轮询到 init 可调用为止 */
+      var waited = 0;
+      var timer = setInterval(function () {
+        if (tkReady()) { clearInterval(timer); resolve(); return; }
+        waited += 60;
+        if (waited > 10000) { clearInterval(timer); tkLoading = null; reject(new Error('twikoo 加载超时')); }
+      }, 60);
+    });
+    return tkLoading;
+  }
+
+  function mountTwikoo(slug) {
+    var box = ensureBox();
+    box.innerHTML = '';
+    var holder = el('div');
+    holder.id = TK_HOST;
+    box.appendChild(holder);
+    loadTwikoo().then(function () {
+      global.twikoo.init({
+        envId: String(cfg.twikoo).trim().replace(/\/+$/, ''),
+        el: '#' + TK_HOST,
+        path: '/post/' + slug,
+        lang: cfg.twikooLang || 'zh-CN',
+        cssVars: {
+          '--twikoo-bg': 'transparent'
+        }
+      });
+    }).catch(function (e) {
+      box.innerHTML = '';
+      box.appendChild(el('div', 'cm-empty', '评论没加载出来：' + (e && e.message ? e.message : e)));
+    });
+  }
+
+  /* ---------- HTML Comment Box：国外免费留言板，零注册 ---------- */
+  /* comments.json 里填了 hcbMod 就启用。留言存在 htmlcommentbox.com，
+     访客不用登录任何账号，页内写完点发送就出现。
+     渲染放在 assets/hcb.html 里用 iframe 装，样式和站点隔离，换文章不会串。 */
+
+  var HCB_FRAME = 'assets/hcb.html';
+
+  function hcbModId() {
+    var m = cfg && cfg.hcbMod ? String(cfg.hcbMod).trim() : '';
+    /* 允许直接从安装代码里整段粘贴 %24 形式，这里还原成 $ */
+    if (m && m.indexOf('%24') >= 0) {
+      try { m = decodeURIComponent(m); } catch (e) {}
+    }
+    return m;
+  }
+
+  function hcbPageFor(slug) {
+    var base = (cfg.hcbPage || '').trim();
+    if (base) return base.replace(/\/+$/, '') + '/' + slug;
+    return location.origin + '/p/' + slug;
+  }
+
+  function mountHcb(slug) {
+    var box = ensureBox();
+    box.innerHTML = '';
+
+    var head = el('div', 'cm-head');
+    head.appendChild(el('span', 'cm-title', cfg.hcbTitle || '留言'));
+    var cnt = el('span', 'cm-count', '加载中…');
+    head.appendChild(cnt);
+    box.appendChild(head);
+
+    var wrap = el('div', 'cm-hcb');
+    var ifr = document.createElement('iframe');
+    ifr.className = 'cm-hcb-frame';
+    ifr.setAttribute('frameborder', '0');
+    ifr.setAttribute('scrolling', 'no');
+    ifr.title = '留言';
+
+    var dark = document.documentElement.getAttribute('data-theme') === 'dark' ? '1' : '0';
+    var hue = '', bgc = '';
+    try {
+      var cs = getComputedStyle(document.documentElement);
+      hue = (cs.getPropertyValue('--hue') || '').trim();
+      bgc = (cs.getPropertyValue('--card') || '').trim();
+    } catch (e) {}
+
+    ifr.src = HCB_FRAME
+      + '?p=' + encodeURIComponent(hcbPageFor(slug))
+      + '&m=' + encodeURIComponent(hcbModId())
+      + '&o=' + encodeURIComponent(cfg.hcbOpts || 16798)
+      + '&n=' + encodeURIComponent(cfg.hcbNum || 10)
+      + '&d=' + dark
+      + (hue ? '&h=' + encodeURIComponent(hue) : '')
+      + (bgc ? '&bg=' + encodeURIComponent(bgc) : '');
+
+    ifr.style.height = '300px';
+    wrap.appendChild(ifr);
+    box.appendChild(wrap);
+
+    function fit() {
+      try {
+        var d = ifr.contentDocument;
+        if (!d || !d.body) return;
+        var root = d.getElementById('HCB_comment_box');
+        var h = root ? Math.ceil(root.getBoundingClientRect().height) + 14 : 0;
+        if (!h) h = Math.max(d.body.scrollHeight || 0, d.documentElement ? d.documentElement.scrollHeight : 0);
+        if (h > 80) {
+          var px = h + 8;
+          if (Math.abs(parseFloat(ifr.style.height) - px) > 6) ifr.style.height = px + 'px';
+        }
+        var n = d.querySelectorAll('.comment').length;
+        if (n) cnt.textContent = n + ' 条';
+        else if (d.querySelector('#hcb_form')) cnt.textContent = '还没有留言';
+      } catch (e) {}
+    }
+
+    ifr.onload = function () {
+      setTimeout(fit, 500);
+      setTimeout(fit, 1500);
+      var ticks = 0;
+      var t = setInterval(function () {
+        fit();
+        if (++ticks > 12) clearInterval(t);
+      }, 1100);
+    };
+
+    return null;
+  }
+
   /* ---------- 对外 ---------- */
 
   function refresh(slug) {
     var box = ensureBox();
     if (!cfg || cfg.on === false) return;
+    if (tkEnabled()) return mountTwikoo(slug);
+    if (hcbModId()) return mountHcb(slug);
     var mode = cfg.mode === 'worker' ? 'worker' : 'issues';
     box.innerHTML = '';
     box.appendChild(el('div', 'cm-loading', '留言加载中…'));
