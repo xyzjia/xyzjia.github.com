@@ -1,1 +1,310 @@
 
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>壳工坊 · atob + XOR 加壳/拆壳</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#0b1116;--bg2:#0f181f;--card:#121c25;--card2:#16222d;--line:rgba(255,255,255,.08);
+  --txt:#e8f0f4;--sub:rgba(232,240,244,.5);--acc:#5ce1b6;--acc2:#39b9ff;--warn:#ffb454;--err:#ff6b7a;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+html,body{margin:0;min-height:100%}
+body{
+  background:
+    radial-gradient(900px 420px at 100% -10%,rgba(57,185,255,.10),transparent 60%),
+    radial-gradient(700px 420px at -10% 0%,rgba(92,225,182,.10),transparent 55%),
+    var(--bg);
+  color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;padding-bottom:44px;
+}
+.wrap{max-width:560px;margin:0 auto;padding:18px 14px 0}
+header{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.logo{width:40px;height:40px;border-radius:13px;flex:0 0 auto;position:relative;
+  background:linear-gradient(145deg,#1d3a46,#0f1d26);border:1px solid var(--line);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 6px 18px rgba(0,0,0,.35)}
+.logo svg{position:absolute;inset:0;margin:auto}
+h1{margin:0;font-size:19px;font-weight:800;letter-spacing:.5px}
+.sub{margin:3px 0 0;font-size:12px;color:var(--sub);line-height:1.5}
+
+/* 分段切换 */
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;gap:4px;margin-bottom:14px}
+.seg button{flex:1;height:42px;border:0;border-radius:11px;background:transparent;color:var(--sub);
+  font-size:14.5px;font-weight:700;cursor:pointer;letter-spacing:.5px;transition:.18s}
+.seg button.on{background:linear-gradient(180deg,#1d3a33,#152a25);color:var(--acc);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 2px 10px rgba(0,0,0,.25)}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px;
+  box-shadow:0 10px 30px rgba(0,0,0,.22)}
+.lab{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.lab b{font-size:12.5px;font-weight:700;color:rgba(232,240,244,.78);letter-spacing:.4px}
+.lab small{font-family:var(--mono);font-size:11px;color:var(--sub)}
+textarea{display:block;width:100%;resize:vertical;min-height:168px;max-height:52vh;border-radius:12px;border:1px solid var(--line);
+  background:var(--bg2);color:var(--txt);padding:11px 12px;font-family:var(--mono);font-size:12px;line-height:1.62;
+  outline:none;transition:border-color .18s}
+textarea:focus{border-color:rgba(92,225,182,.45)}
+textarea[readonly]{color:#bfe9d8}
+textarea::placeholder{color:rgba(232,240,244,.28)}
+
+.opt{display:flex;align-items:center;gap:10px;margin-top:11px;flex-wrap:wrap}
+.opt label{font-size:12.5px;color:var(--sub)}
+.opt input{width:92px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--bg2);color:var(--txt);
+  font-family:var(--mono);font-size:13px;padding:0 10px;outline:none;text-align:center}
+.opt input:focus{border-color:rgba(92,225,182,.45)}
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--sub);cursor:pointer;user-select:none}
+.chk input{width:16px;height:16px;accent-color:#3fbf9a;margin:0}
+
+.btnrow{display:flex;gap:9px;margin-top:12px}
+.btn{flex:1;height:46px;border-radius:13px;border:1px solid var(--line);background:var(--card2);color:var(--txt);
+  font-size:14.5px;font-weight:700;cursor:pointer;letter-spacing:.5px;display:flex;align-items:center;justify-content:center;gap:6px}
+.btn:active{transform:scale(.985)}
+.btn.pri{flex:1.5;border:0;color:#06211b;background:linear-gradient(135deg,#6ff0c4,#35c8ff);
+  box-shadow:0 8px 22px rgba(53,200,255,.20)}
+.btn.ghost{flex:0 0 84px;font-size:13px}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn svg{flex:0 0 auto}
+
+.status{margin:11px 2px 0;font-size:12px;color:var(--sub);line-height:1.6;display:flex;align-items:flex-start;gap:7px}
+.status .dot{width:7px;height:7px;border-radius:50%;background:var(--acc);margin-top:5px;flex:0 0 auto;box-shadow:0 0 8px rgba(92,225,182,.7)}
+.status.err .dot{background:var(--err);box-shadow:0 0 8px rgba(255,107,122,.7)}
+.status.err{color:rgba(255,107,122,.9)}
+.status.warn .dot{background:var(--warn);box-shadow:0 0 8px rgba(255,180,84,.7)}
+.status.warn{color:rgba(255,180,84,.85)}
+.status b{color:var(--txt);font-family:var(--mono);font-weight:600}
+
+.pane{display:none}
+.pane.on{display:block}
+
+.foot{margin:16px 4px 0;font-size:11.5px;color:rgba(232,240,244,.34);line-height:1.75}
+.foot code{font-family:var(--mono);color:rgba(232,240,244,.5);background:rgba(255,255,255,.05);padding:1px 5px;border-radius:5px}
+
+#toast{position:fixed;left:50%;bottom:34px;transform:translate(-50%,14px);opacity:0;pointer-events:none;
+  padding:10px 18px;border-radius:20px;background:rgba(14,28,24,.95);border:1px solid rgba(92,225,182,.4);
+  color:var(--acc);font-size:13px;font-weight:600;transition:.22s;z-index:50;white-space:nowrap}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5ce1b6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3.5" y="4" width="17" height="16" rx="4"/><path d="M7.5 9.5h3.2M13.3 9.5h3.2M7.5 14.5h3.2M13.3 14.5h3.2" opacity=".55"/><path d="M9.2 7.2v9.6l6-4.8-6-4.8z" fill="#5ce1b6" stroke="none" opacity=".9"/>
+      </svg>
+    </div>
+    <div>
+      <h1>壳工坊</h1>
+      <p class="sub">atob + 逐字节 XOR 混淆 · 加壳 / 拆壳 一把梭</p>
+    </div>
+  </header>
+
+  <div class="seg">
+    <button id="tabEnc" class="on" onclick="switchTab('enc')">加 壳</button>
+    <button id="tabDec" onclick="switchTab('dec')">拆 壳</button>
+  </div>
+
+  <!-- ===== 加壳 ===== -->
+  <div class="pane on" id="paneEnc">
+    <div class="card">
+      <div class="lab"><b>原文 JS</b><small id="srcLen">0 字符</small></div>
+      <textarea id="srcIn" placeholder="把要混淆的 JS 贴进来…" oninput="onSrc()"></textarea>
+      <div class="opt">
+        <label for="k0In">起始偏移 k0</label>
+        <input id="k0In" type="number" min="0" max="255" placeholder="随机">
+        <button class="btn ghost" style="height:38px;flex:0 0 84px;font-size:12.5px" onclick="randK0()">换随机</button>
+        <label class="chk"><input type="checkbox" id="nlChk">把壳写成单行</label>
+      </div>
+      <div class="btnrow">
+        <button class="btn pri" onclick="doWrap()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13M6.5 10.5 12 16l5.5-5.5M4 20h16"/></svg>
+          生成壳
+        </button>
+        <button class="btn" id="cpWrap" onclick="copyEl('wrapOut')">复制</button>
+      </div>
+      <div class="status" id="stEnc"><span class="dot"></span><span>填写 k0 或留空随机；同一份源码每次可生成不同壳。</span></div>
+    </div>
+    <div class="card">
+      <div class="lab"><b>壳结果</b><small id="wrapLen">0 字符</small></div>
+      <textarea id="wrapOut" readonly placeholder="点「生成壳」后出现在这里…"></textarea>
+    </div>
+  </div>
+
+  <!-- ===== 拆壳 ===== -->
+  <div class="pane" id="paneDec">
+    <div class="card">
+      <div class="lab"><b>粘贴带壳内容</b><small id="decInInfo"></small></div>
+      <textarea id="wrappedIn" placeholder="粘贴 atob(&quot;...&quot;) 那一整段，或包含它的整页 HTML / JS…" oninput="onWrapped()"></textarea>
+      <div class="btnrow">
+        <button class="btn pri" onclick="doUnwrap()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V8M6.5 13.5 12 8l5.5 5.5M4 4h16"/></svg>
+          拆 壳
+        </button>
+        <button class="btn" id="cpDec" onclick="copyEl('decOut')">复制</button>
+      </div>
+      <div class="status" id="stDec"><span class="dot"></span><span>会优先读模板里写死的 k0；没有就 0~255 逐个爆破，自动挑最像 JS 的那个。</span></div>
+    </div>
+    <div class="card">
+      <div class="lab"><b>拆壳结果</b><small id="decLen">0 字符</small></div>
+      <textarea id="decOut" readonly placeholder="点「拆壳」后出现在这里…"></textarea>
+    </div>
+  </div>
+
+  <p class="foot">
+    壳模板：<code>;(function(){var s=atob("…");…b[i]=s.charCodeAt(i)^((k0+i)&255);(0,eval)(new TextDecoder("utf-8").decode(b))})();</code><br>
+    同一套算法在云禾社区 1.9.1 里逐文件用过（19 块，k0 各不相同）。这里只是把加壳/拆壳做成了手边工具，全程本地计算，不上传任何内容。
+  </p>
+</div>
+<div id="toast"></div>
+
+<script>
+/* ================= 通用小工具 ================= */
+function $(id){return document.getElementById(id)}
+function toast(msg){var t=$('toast');t.textContent=msg;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(function(){t.classList.remove('on')},1500)}
+function copyEl(id){
+  var el=$(id);if(!el||!el.value){toast('还没有内容可复制');return}
+  var done=function(){toast('已复制 ✓')};
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(el.value).then(done,function(){el.select();document.execCommand('copy');done()});
+  }else{el.select();document.execCommand('copy');done()}
+}
+
+/* ================= 编解码核心 ================= */
+function bytesToB64(u8){
+  var s='',CH=0x8000;
+  for(var i=0;i<u8.length;i+=CH)s+=String.fromCharCode.apply(null,u8.subarray(i,i+CH));
+  return btoa(s);
+}
+function b64ToBytes(b64){
+  var bin=atob(b64),u=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+  return u;
+}
+/* 原始字节 → XOR(k0+i) → 可读文本；fatal=true 时非严格 UTF-8 直接抛错 */
+function xorDecode(bytes,k0,fatal){
+  var out=new Uint8Array(bytes.length);
+  for(var i=0;i<bytes.length;i++)out[i]=bytes[i]^((k0+i)&255);
+  return new TextDecoder('utf-8',{fatal:!!fatal}).decode(out);
+}
+function xorEncode(str,k0){
+  var bytes=new TextEncoder().encode(str),out=new Uint8Array(bytes.length);
+  for(var i=0;i<bytes.length;i++)out[i]=bytes[i]^((k0+i)&255);
+  return bytesToB64(out);
+}
+function wrapCode(src,k0){
+  var b64=xorEncode(src,k0);
+  return ';(function(){var s=atob("'+b64+'");var b=new Uint8Array(s.length);for(var i=0;i<s.length;i++)b[i]=s.charCodeAt(i)^(('+k0+'+i)&255);(0,eval)(new TextDecoder("utf-8").decode(b))})();';
+}
+/* 像不像 JS：关键词加权计分 + 控制字符重罚，用来给爆破挑最优 k0 */
+var HINTS=[['function',5],['var ',3],['let ',2],['const ',3],['return',3],['document',4],['window',3],['=>',2],['/*',3],['http',3],['.length',2],['addEventListener',3],['{',1],['}',1],[';',1],['=',1]];
+function jsScore(t){
+  var s=0;
+  for(var i=0;i<HINTS.length;i++){var k=HINTS[i][0],w=HINTS[i][1],p=0;while((p=t.indexOf(k,p))!==-1){s+=w;p+=k.length}}
+  var bad=0;
+  for(var j=0;j<t.length;j++){
+    var c=t.charCodeAt(j);
+    if(c<32&&c!==10&&c!==13&&c!==9)bad++;           /* 控制字符基本不可能是正常代码 */
+    else if(c>=127&&c<160)bad++;
+  }
+  return s-bad*60;
+}
+function bruteK0(bytes){
+  var best=null,bestScore=-1,bestK=0;
+  for(var k0=0;k0<256;k0++){
+    var txt;
+    try{txt=xorDecode(bytes,k0,true)}catch(e){continue}
+    var sc=jsScore(txt);
+    if(sc>bestScore){bestScore=sc;best=txt;bestK=k0}
+  }
+  return best===null?null:{text:best,k0:bestK,score:bestScore};
+}
+
+/* ================= 加壳面板 ================= */
+function switchTab(which){
+  var enc=which==='enc';
+  $('tabEnc').classList.toggle('on',enc);$('tabDec').classList.toggle('on',!enc);
+  $('paneEnc').classList.toggle('on',enc);$('paneDec').classList.toggle('on',!enc);
+}
+function onSrc(){$('srcLen').textContent=$('srcIn').value.length+' 字符'}
+function onWrapped(){$('decInInfo').textContent=$('wrappedIn').value.length+' 字符'}
+function randK0(){var k=1+Math.floor(Math.random()*255);$('k0In').value=k;toast('k0 = '+k)}
+function setStatus(id,type,html){
+  var el=$(id);el.className='status'+(type?(' '+type):'');
+  el.querySelector('span:last-child').innerHTML=html;
+}
+function doWrap(){
+  var src=$('srcIn').value;
+  if(!src.trim()){toast('先把原文贴进来');return}
+  var raw=$('k0In').value.trim();
+  var k0=raw===''?1+Math.floor(Math.random()*255):parseInt(raw,10);
+  if(isNaN(k0)||k0<0||k0>255){setStatus('stEnc','err','k0 只能是 0~255 的整数。');return}
+  var code=wrapCode(src,k0);
+  if($('nlChk').checked)code=code.replace(/\n/g,'\\n');
+  $('wrapOut').value=code;
+  $('wrapLen').textContent=code.length+' 字符';
+  setStatus('stEnc','','已套壳 · <b>k0 = '+k0+'</b> · 原文 '+src.length+' 字符 → 壳 '+code.length+' 字符');
+}
+
+/* ================= 拆壳面板 ================= */
+/* 模板特征：atob("…") 后面跟 charCodeAt(i)^((k0+i)&255) */
+var HEAD=/atob\(\s*["']([A-Za-z0-9+/=\s]+)["']\s*\)[\s\S]{0,260}?charCodeAt\(\s*i\s*\)\s*\^\s*\(\(\s*(\d+)\s*\+\s*i\s*\)\s*&\s*255\s*\)/g;
+/* 兜底：只抓到一串 atob 密文（没有 k0 数字） */
+var AT=/atob\(\s*["']([A-Za-z0-9+/=]{24,})["']\s*\)/g;
+
+function doUnwrap(){
+  var t=$('wrappedIn').value;
+  if(!t.trim()){toast('先把带壳内容贴进来');return}
+  var blocks=[],m;
+  HEAD.lastIndex=0;
+  while((m=HEAD.exec(t))!==null){
+    var b64=m[1].replace(/\s+/g,'');
+    var k0=parseInt(m[2],10);
+    try{
+      var bytes=b64ToBytes(b64);
+      var txt=xorDecode(bytes,k0,true);
+      blocks.push({b64:b64,txt:txt,k0:k0,how:'模板 k0'});
+    }catch(e){
+      /* 模板里写的 k0 解不出来 → 再爆破 */
+      var r=null;try{r=bruteK0(b64ToBytes(b64))}catch(e2){}
+      if(r&&r.text)blocks.push({b64:b64,txt:r.text,k0:r.k0,how:'爆破'});
+      else blocks.push({b64:b64,txt:null,k0:k0,how:'失败'});
+    }
+  }
+  /* 没命中完整模板 → 找裸 atob 串爆破 */
+  if(!blocks.length){
+    AT.lastIndex=0;
+    while((m=AT.exec(t))!==null){
+      try{
+        var r=bruteK0(b64ToBytes(m[1]));
+        if(r&&r.text)blocks.push({b64:m[1],txt:r.text,k0:r.k0,how:'爆破'});
+      }catch(e){}
+    }
+  }
+  if(!blocks.length){
+    setStatus('stDec','err','没找到 <b>atob("…")</b> 密文块——确认贴的是套壳后的内容。');
+    $('decOut').value='';$('decLen').textContent='0 字符';return;
+  }
+  var ok=blocks.filter(function(b){return b.txt!==null});
+  if(!ok.length){
+    setStatus('stDec','err','找到 '+blocks.length+' 个 atob 块，但 0~255 全部试完都解不成 UTF-8 文本。');
+    $('decOut').value='';$('decLen').textContent='0 字符';return;
+  }
+  var out;
+  if(ok.length===1){out=ok[0].txt}
+  else{
+    out=ok.map(function(b,i){return '/* ===== 第 '+(i+1)+' 段 · k0='+b.k0+' · '+b.how+' ===== */\n'+b.txt}).join('\n\n');
+  }
+  $('decOut').value=out;
+  $('decLen').textContent=out.length+' 字符';
+  var info=ok.map(function(b){return 'k0='+b.k0+'（'+b.how+'）'}).join('、');
+  setStatus('stDec',blocks.length===ok.length?'':'warn',
+    '拆出 <b>'+ok.length+'/'+blocks.length+'</b> 段 · '+info+(blocks.length>ok.length?' · 有段解不开，已跳过':''));
+}
+
+/* 初始提示 */
+onSrc();onWrapped();
+</script>
+</body>
+</html>
