@@ -80,8 +80,8 @@
   html[data-theme="dark"] #HCB_comment_box .btn{ color: #101014 !important; }
   #HCB_comment_box .btn-secondary{ display: none !important; }
 
-  #HCB_comment_box .admin-link img{ width: 15px; height: 15px; opacity: .38; }
-  #HCB_comment_box .admin-link img:hover{ opacity: .8; }
+  #HCB_comment_box .admin-link img{ width: 16px; height: 16px; opacity: .55; }
+  #HCB_comment_box .admin-link img:hover{ opacity: 1; }
 
   #HCB_comment_box #no_comments,
   #HCB_comment_box .hcb-comment-body ~ *{ color: var(--muted); }
@@ -188,6 +188,30 @@
     }
   };
   document.head.appendChild(s);
+
+  /* 登录/管理入口指向 accounts.google.com 和 htmlcommentbox.com，
+     这两家都禁止被 iframe 嵌入，点下去就是没反应。这里改成跳出框架打开。 */
+  function fixAdminLinks() {
+    var as = document.querySelectorAll('#HCB_comment_box .admin-link a');
+    for (var i = 0; i < as.length; i++) {
+      as[i].setAttribute('target', '_blank');
+      as[i].setAttribute('rel', 'noopener noreferrer');
+    }
+  }
+  document.addEventListener('click', function (e) {
+    var el = e.target;
+    while (el && el.nodeType === 1) {
+      if (el.tagName === 'A' && el.closest && el.closest('.admin-link')) {
+        e.preventDefault();
+        var w = window.open(el.href, '_blank');
+        if (w) { try { w.opener = null; } catch (err) {} }
+        return;
+      }
+      el = el.parentNode;
+    }
+  }, true);
+  var fixN = 0;
+  var fixT = setInterval(function () { fixAdminLinks(); if (++fixN > 12) clearInterval(fixT); }, 700);
 })();
 </script>
 </body>
