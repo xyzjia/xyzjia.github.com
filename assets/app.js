@@ -63,7 +63,7 @@
     $$('[data-site-year]').forEach(function (el) { el.textContent = new Date().getFullYear(); });
     $$('[data-site-footer]').forEach(function (el) { el.textContent = s.footer || ''; });
   
-/* 顶栏导航：由 site.json 的 nav 渲染，末尾固定追加「标签」入口 */
+/* 顶栏导航：由 site.json 的 nav 渲染（标签入口已挪到归档页「归档」右边） */
 function applyNav() {
   var el = document.getElementById('tbnav');
   if (!el) return;
@@ -82,7 +82,6 @@ function applyNav() {
     return '<a class="nav-i' + (on ? ' on' : '') + '" href="' + esc(h) + '"' +
       (ext ? ' target="_blank" rel="noopener"' : '') + '>' + esc(n.t || h) + '</a>';
   }).join('');
-  html += '<a class="nav-i tg" id="tbTags" href="javascript:;" role="button">标签</a>';
   el.innerHTML = html;
 }
 
@@ -241,13 +240,21 @@ function applyAva() {
 
   function viewArchive() {
     S.toc = [];
-    var by = {};
+    var by = {}, tags = {};
     S.posts.forEach(function (p) {
+      (p.tags || []).forEach(function (t) { tags[t] = (tags[t] || 0) + 1; });
       var y = dateParts(p.date).y || '未标日期';
       (by[y] = by[y] || []).push(p);
     });
     var years = Object.keys(by).sort(function (a, b) { return a < b ? 1 : -1; });
-    var html = '<section class="archive"><h1>归档</h1>';
+    var tagList = Object.keys(tags).sort(function (a, b) { return tags[b] - tags[a]; });
+    var html = '<section class="archive"><div class="arc-head"><h1>归档</h1>';
+    if (tagList.length) {
+      html += '<div class="arc-tags" id="arcTags">' + tagList.map(function (t) {
+        return '<a href="javascript:;" data-tag="' + esc(t) + '">' + esc(t) + '<b>' + tags[t] + '</b></a>';
+      }).join('') + '</div>';
+    }
+    html += '</div>';
     if (!S.posts.length) html += '<div class="empty">还没有文章。</div>';
     years.forEach(function (y) {
       html += '<div class="year"><h2>' + esc(y) + ' · ' + by[y].length + ' 篇</h2><ul>';
@@ -278,6 +285,8 @@ function applyAva() {
     root.innerHTML = html;
     bindCodeCopy();
     fillToc();
+    var at = document.getElementById('arcTags');
+    if (at) bindTagLinks(at);
     if (!keepScroll) window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
   }
 
@@ -507,6 +516,12 @@ function applyAva() {
         var sc = document.getElementById('scrim');
         if (pop) pop.style.display = 'none';
         if (closeAfter && sc) sc.classList.remove('on');
+        if (S.single) {
+          S.tag = (S.tag === t ? '' : t);
+          S.pageNo = 1;
+          location.hash = '#/';
+          return;
+        }
         if (S.page === 'list') {
           S.tag = (S.tag === t ? '' : t);
           S.pageNo = 1;

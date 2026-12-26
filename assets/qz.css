@@ -197,6 +197,18 @@ html[data-theme="dark"] .pager .pgs button.on { color: #0c0c0e; }
 .archive li a { color: var(--ink-2); }
 .archive li a:hover { color: var(--accent); }
 
+/* 归档页：标签挪到「归档」两字右边 */
+.archive .arc-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 0 0 18px; }
+.archive .arc-head h1 { margin: 0; flex: 0 0 auto; }
+.arc-tags { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.arc-tags a {
+  font-size: 12px; line-height: 1.5; padding: 3px 10px; border-radius: 999px;
+  background: var(--paper); color: var(--ink-2); text-decoration: none;
+  border: 1px solid var(--line); white-space: nowrap;
+}
+.arc-tags a:hover { border-color: var(--accent); color: var(--accent); }
+.arc-tags a b { font-weight: 400; opacity: .55; margin-left: 3px; }
+
 /* ---------- 页脚 ---------- */
 .foot {
   max-width: 1080px; margin: 0 auto; padding: 6px 22px 26px;
