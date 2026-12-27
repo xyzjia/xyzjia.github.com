@@ -286,6 +286,8 @@
     }
 
     ifr.onload = function () {
+      lastSig = '';
+      syncFrameTheme();
       setTimeout(fit, 500);
       setTimeout(fit, 1500);
       var ticks = 0;
@@ -297,6 +299,42 @@
 
     return null;
   }
+
+  /* 站点切明暗或换色调时，把配色推给 iframe 里的留言框，
+     就地换色而不是重载，已经打了一半的字不会丢。 */
+  var lastSig = '';
+  function themePayload() {
+    var cs = getComputedStyle(document.documentElement);
+    function v(n) { return (cs.getPropertyValue(n) || '').trim(); }
+    return {
+      zzTheme: document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light',
+      zzHue: v('--hue'),
+      zzBg: v('--paper'),
+      /* 把站点这套变量整个递过去，留言框就能和正文用同一批颜色，不留色差 */
+      zzInk: v('--ink'),
+      zzMuted: v('--muted'),
+      zzLine: v('--line'),
+      zzCard: v('--card'),
+      zzSoft: v('--paper-2'),
+      zzAccent: v('--accent')
+    };
+  }
+  function syncFrameTheme() {
+    var p = themePayload();
+    var sig = p.zzTheme + '|' + p.zzHue + '|' + p.zzBg;
+    if (sig === lastSig) return;
+    lastSig = sig;
+    var ifr = document.querySelector('.cm-hcb-frame');
+    if (ifr && ifr.contentWindow) {
+      try { ifr.contentWindow.postMessage(p, '*'); } catch (e) {}
+    }
+  }
+  try {
+    new MutationObserver(syncFrameTheme).observe(document.documentElement, {
+      attributes: true, attributeFilter: ['data-theme', 'style', 'class']
+    });
+  } catch (e) {}
+  setInterval(syncFrameTheme, 700);
 
   /* ---------- 对外 ---------- */
 

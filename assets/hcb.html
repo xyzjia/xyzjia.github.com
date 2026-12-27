@@ -22,6 +22,23 @@
     --soft: #1e1e22;
     --accent: hsl(var(--hue), 70%, 64%);
   }
+  /* 暗色下 HCB 自带的评论条目是白底黑字，不压下去会整块发白刺眼 */
+  html[data-theme="dark"] #HCB_comment_box{ color: var(--ink) !important; }
+  html[data-theme="dark"] #HCB_comment_box .comment,
+  html[data-theme="dark"] #HCB_comment_box .comment-wrapper,
+  html[data-theme="dark"] #HCB_comment_box .comment-body,
+  html[data-theme="dark"] #HCB_comment_box .recent-comment,
+  html[data-theme="dark"] #HCB_comment_box blockquote{
+    background: var(--card) !important; color: var(--ink) !important;
+    border-color: var(--line) !important; box-shadow: none !important;
+  }
+  html[data-theme="dark"] #HCB_comment_box .comment a,
+  html[data-theme="dark"] #HCB_comment_box .recent-comment a{ color: var(--accent) !important; }
+  html[data-theme="dark"] #HCB_comment_box .comment small,
+  html[data-theme="dark"] #HCB_comment_box .comment .hdr,
+  html[data-theme="dark"] #HCB_comment_box .comment .date,
+  html[data-theme="dark"] #HCB_comment_box .comment .meta{ color: var(--muted) !important; }
+
   html, body { margin: 0; padding: 0; background: transparent; }
   body{
     font: 14px/1.7 -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
@@ -77,6 +94,8 @@
     padding: 10px 12px !important; margin: 0 !important; resize: vertical; min-height: 88px;
   }
   /* 自定义「联系方式」栏，和名字框同一套皮肤 */
+  #HCB_comment_box input[type="checkbox"]{ accent-color: var(--accent) !important; }
+
   #HCB_comment_box #zz_contact_wrap{
     border: 1px solid var(--line) !important; border-radius: 10px !important;
     background: var(--soft) !important; overflow: hidden; margin-bottom: 9px;
@@ -306,6 +325,24 @@
       if (ti && ZH[ti.trim()]) tips[i].setAttribute('title', ZH[ti.trim()]);
     }
   }
+  /* 站点那边换主题/换色调时会把配色推过来，这里就地换，不重新加载整块留言 */
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (!d || typeof d !== 'object' || !d.zzTheme) return;
+    var root = document.documentElement;
+    root.setAttribute('data-theme', d.zzTheme === 'dark' ? 'dark' : 'light');
+    if (d.zzHue) root.style.setProperty('--hue', d.zzHue);
+    document.body.style.background = d.zzBg || 'transparent';
+    /* 直接用站点那套颜色，明暗和换色调都跟正文一模一样 */
+    var map = {
+      zzInk: '--ink', zzMuted: '--muted', zzLine: '--line',
+      zzCard: '--card', zzSoft: '--soft', zzAccent: '--accent'
+    };
+    for (var k in map) {
+      if (d[k]) root.style.setProperty(map[k], String(d[k]).trim());
+    }
+  });
+
   var zhN = 0;
   var zhT = setInterval(function () { zhBits(); if (++zhN > 60) clearInterval(zhT); }, 500);
   document.addEventListener('click', function () {
