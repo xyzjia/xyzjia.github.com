@@ -140,6 +140,8 @@
     submit: '发送',
     add: '写一条',
     again: '再写一条',
+    mod_label: '（站长）',
+    subscribe: '有回复时邮件通知我',
     no_comments_msg: '还没人说话，说第一句吧。',
     said: '：',
     reply: '回复',
@@ -233,6 +235,13 @@
       if (!t) continue;
       var k = t.trim();
       if (ZH[k]) n.nodeValue = t.replace(k, ZH[k]);
+    }
+    var st = box.querySelector('#hcb_settings');
+    if (st) {
+      var cn = st.childNodes;
+      for (var j = 0; j < cn.length; j++) {
+        if (cn[j].nodeType === 3 && /Settings/i.test(cn[j].nodeValue)) cn[j].nodeValue = ' 设置';
+      }
     }
     var tips = box.querySelectorAll('[title]');
     for (var i = 0; i < tips.length; i++) {
