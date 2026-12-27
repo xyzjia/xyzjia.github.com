@@ -212,6 +212,37 @@
   }, true);
   var fixN = 0;
   var fixT = setInterval(function () { fixAdminLinks(); if (++fixN > 12) clearInterval(fixT); }, 700);
+
+  /* 登录之后才会冒出来的两个控件（英文）：Email Me Replies / Settings
+     hcb_user 的字典里没有它们，只能在渲染后按文本换掉。 */
+  var ZH = {
+    'Email Me Replies': '有回复时邮件通知我',
+    'Email me replies': '有回复时邮件通知我',
+    'Settings': '设置',
+    'Sign out': '退出登录',
+    'Log out': '退出登录',
+    'Logout': '退出登录'
+  };
+  function zhBits() {
+    var box = document.getElementById('HCB_comment_box');
+    if (!box) return;
+    var w = document.createTreeWalker(box, NodeFilter.SHOW_TEXT, null);
+    var n;
+    while ((n = w.nextNode())) {
+      var t = n.nodeValue;
+      if (!t) continue;
+      var k = t.trim();
+      if (ZH[k]) n.nodeValue = t.replace(k, ZH[k]);
+    }
+    var tips = box.querySelectorAll('[title]');
+    for (var i = 0; i < tips.length; i++) {
+      var ti = tips[i].getAttribute('title');
+      if (ti && ZH[ti.trim()]) tips[i].setAttribute('title', ZH[ti.trim()]);
+    }
+  }
+  var zhN = 0;
+  var zhT = setInterval(function () { zhBits(); if (++zhN > 60) clearInterval(zhT); }, 500);
+  document.addEventListener('click', function () { setTimeout(zhBits, 300); }, true);
 })();
 </script>
 </body>
