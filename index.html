@@ -82,12 +82,18 @@
 <script src="assets/app.js?v=4621432"></script>
 <!-- 小枫播放器：贴到每页 body 末尾，路径按站点根目录 -->
 <xf-music-player
-  language="zh"
-  theme="xf-original-theme"
-  mode="cloud"
-  api-url="music/playlist2.json"
-  is-auto-popup="true"></xf-music-player>
+  language="zh" theme="xf-original-theme" mode="cloud"
+  api-url="music/playlist2.json" is-auto-popup="true"></xf-music-player>
 <script src="music/music-player.min.js"></script>
 <!-- 播放器结束 -->
+<script>
+window.JAYQT = {
+  mount: ".grid", place: "before",   // 插到 .grid 之前 = 顶栏下、侧栏和文章的上方
+  mode: "inline",                    // inline 定在文档流里，不浮动
+  json: "jayqt.json",
+  width: 820                         // 桌面最大宽度；嫌大改 660，高度会跟着缩
+};
+</script>
+<script src="jayqt-card.js"></script>
 </body>
 </html>
