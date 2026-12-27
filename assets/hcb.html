@@ -50,20 +50,45 @@
 
   #HCB_comment_box .hcb-wrapper,
   #HCB_comment_box .hcb-wrapper-half{ margin-bottom: 9px !important; }
-  #HCB_comment_box #hcb_form_name_container{ border: 1px solid var(--line) !important; border-radius: 10px !important; background: var(--soft) !important; overflow: hidden; }
-  #HCB_comment_box #hcb_form_name{
+  /* HCB 把名字/网址/邮箱三个容器都写成同一个 id，重复 id 只有第一个能吃样式，
+     所以这里统一用 .hcb-shadow-m 这个类来套皮肤，并让每个字段各占一整行。 */
+  #HCB_comment_box .hcb-wrapper-half{
+    display: block !important; width: 100% !important; float: none !important;
+  }
+  #HCB_comment_box .hcb-shadow-m{
+    border: 1px solid var(--line) !important; border-radius: 10px !important;
+    background: var(--soft) !important; overflow: hidden;
+  }
+  #HCB_comment_box .hcb-shadow-m:focus-within{ border-color: var(--accent) !important; }
+  #HCB_comment_box #hcb_form_name,
+  #HCB_comment_box #hcb_form_website,
+  #HCB_comment_box #hcb_form_email{
+    width: 100% !important; box-sizing: border-box !important;
+    border: 0 !important; outline: 0 !important; background: transparent !important;
+    font-family: inherit !important; font-size: 14px !important; color: var(--ink) !important;
+    padding: 10px 12px !important; margin: 0 !important;
+    border-radius: 0 !important; box-shadow: none !important;
+  }
+  #HCB_comment_box #hcb_form_content{
+    width: 100% !important; box-sizing: border-box !important;
+    border: 0 !important; border-radius: 0 !important;
+    background: transparent !important; color: var(--ink) !important;
+    font-family: inherit !important; font-size: 14px !important; line-height: 1.7 !important;
+    padding: 10px 12px !important; margin: 0 !important; resize: vertical; min-height: 88px;
+  }
+  /* 自定义「联系方式」栏，和名字框同一套皮肤 */
+  #HCB_comment_box #zz_contact_wrap{
+    border: 1px solid var(--line) !important; border-radius: 10px !important;
+    background: var(--soft) !important; overflow: hidden; margin-bottom: 9px;
+  }
+  #HCB_comment_box #zz_contact{
     width: 100% !important; box-sizing: border-box !important;
     border: 0 !important; outline: 0 !important; background: transparent !important;
     font-family: inherit !important; font-size: 14px !important; color: var(--ink) !important;
     padding: 10px 12px !important; margin: 0 !important;
   }
-  #HCB_comment_box #hcb_form_content{
-    width: 100% !important; box-sizing: border-box !important;
-    border: 1px solid var(--line) !important; border-radius: 10px !important;
-    background: var(--soft) !important; color: var(--ink) !important;
-    font-family: inherit !important; font-size: 14px !important; line-height: 1.7 !important;
-    padding: 10px 12px !important; margin: 0 !important; resize: vertical; min-height: 88px;
-  }
+  #HCB_comment_box #zz_contact_wrap:focus-within{ border-color: var(--accent) !important; }
+
   #HCB_comment_box #hcb_form_content:focus,
   #HCB_comment_box #hcb_form_name_container:focus-within{ border-color: var(--accent) !important; }
 
@@ -114,7 +139,9 @@
   var q = new URLSearchParams(location.search);
   var page = q.get('p') || '';
   var mod = q.get('m') || '';
-  var opts = q.get('o') || '16798';
+  /* 官方字段开关（位掩码）：512 = 邮箱栏，1024 = 网址栏。
+     传进来没开就补上，这样表单里能填「名字 / 网址 / 邮箱 / 正文」。 */
+  var opts = String(parseInt(q.get('o') || '16798', 10) | 512 | 1024);
   var num = q.get('n') || '10';
   var dark = q.get('d') === '1';
   var hue = q.get('h') || '';
@@ -135,7 +162,7 @@
   window.hcb_user = {
     PAGE: page,
     comments_header: '',
-    name_label: '你的名字',
+    name_label: '你的名字（选填）',
     content_label: '说点什么…',
     submit: '发送',
     add: '写一条',
@@ -149,8 +176,8 @@
     flag: '举报',
     rss: '',
     add_image: '',
-    website_label: '网址',
-    email_label: '邮箱',
+    website_label: '网址（选填）',
+    email_label: '邮箱（选填）',
     anonymous: '匿名',
     prev_page: '上一页',
     next_page: '下一页',
@@ -191,6 +218,32 @@
   };
   document.head.appendChild(s);
 
+  /* 表单里加一栏「QQ / 微信」，留了内容就在提交前附到留言末尾 */
+  function addContact() {
+    var box = document.getElementById('HCB_comment_box');
+    if (!box || document.getElementById('zz_contact')) return;
+    var ta = box.querySelector('#hcb_form_content');
+    if (!ta) return;
+    var w = ta.closest('.hcb-wrapper') || ta.parentNode;
+    if (!w || !w.parentNode) return;
+    var d = document.createElement('div');
+    d.id = 'zz_contact_wrap';
+    d.innerHTML = '<input id="zz_contact" type="text" maxlength="40" autocomplete="off" '
+      + 'placeholder="QQ / 微信（选填，会附在留言末尾）">';
+    w.parentNode.insertBefore(d, w.nextSibling);
+  }
+  document.addEventListener('submit', function () {
+    var c = document.getElementById('zz_contact');
+    var ta = document.getElementById('hcb_form_content');
+    if (!c || !ta) return;
+    var v = (c.value || '').trim();
+    if (!v) return;
+    var tag = '联系：' + v;
+    if (ta.value.indexOf(tag) >= 0) return;
+    var body = (ta.value || '').replace(/\s+$/, '');
+    ta.value = body ? body + '\n\n' + tag : tag;
+  }, true);
+
   /* 登录/管理入口指向 accounts.google.com 和 htmlcommentbox.com，
      这两家都禁止被 iframe 嵌入，点下去就是没反应。这里改成跳出框架打开。 */
   function fixAdminLinks() {
@@ -213,7 +266,11 @@
     }
   }, true);
   var fixN = 0;
-  var fixT = setInterval(function () { fixAdminLinks(); if (++fixN > 12) clearInterval(fixT); }, 700);
+  var fixT = setInterval(function () {
+    fixAdminLinks();
+    addContact();
+    if (++fixN > 40) clearInterval(fixT);
+  }, 700);
 
   /* 登录之后才会冒出来的两个控件（英文）：Email Me Replies / Settings
      hcb_user 的字典里没有它们，只能在渲染后按文本换掉。 */
@@ -251,7 +308,9 @@
   }
   var zhN = 0;
   var zhT = setInterval(function () { zhBits(); if (++zhN > 60) clearInterval(zhT); }, 500);
-  document.addEventListener('click', function () { setTimeout(zhBits, 300); }, true);
+  document.addEventListener('click', function () {
+    setTimeout(function () { zhBits(); addContact(); }, 300);
+  }, true);
 })();
 </script>
 </body>
