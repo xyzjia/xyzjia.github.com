@@ -1,0 +1,218 @@
+/* ============================================================
+   jayqt-card.js — 往主页任意位置塞一个 B 站源播放卡片
+   用法（在 index.html 的 </body> 前贴两段）：
+
+     <script>
+     window.JAYQT = {
+       mount: "main",            // 塞进哪个元素：CSS 选择器
+       place: "before",          // before 插在目标前面 / prepend 放内部最前 / append 放内部最后
+       mode:  "inline",          // inline 跟着内容排 / float 右下角悬浮
+       json:  "jayqt.json",      // 播放数据，同目录
+       width: 820,               // 卡片最大宽度（桌面生效，手机自动留边）
+       muted: true               // 默认静音自动播
+     };
+     </script>
+     <script src="jayqt-card.js"></script>
+
+   想换位置只改 mount + place：
+     mount:".grid", place:"before"  → 顶栏下方、页面居中、文章上面（推荐）
+     mount:"main",  place:"prepend" → 只在主内容列最上面（桌面会缩在右栏）
+     mount:"aside.side"             → 塞进侧栏（窄，卡片自动缩小）
+     mode:"float"                   → 右下角悬浮，可收起
+   ============================================================ */
+(function () {
+  var C = window.JAYQT || {};
+  var JSON_URL = C.json || 'jayqt.json';
+  var MODE     = C.mode || 'inline';
+  var MOUNT    = C.mount || 'main';
+  var PLACE    = C.place || 'prepend';
+  var START_MUTED = C.muted !== false;
+  var MAX_W = parseInt(C.width, 10) > 0 ? parseInt(C.width, 10) : 820;   // 卡片最大宽度
+
+  /* ---------- 建一个 shadow host，样式完全隔离，不污染站点 CSS ---------- */
+  var host = document.createElement('div');
+  host.setAttribute('data-jayqt', '1');
+  host.style.display = 'block';
+
+  var root = host.attachShadow ? host.attachShadow({ mode: 'open' }) : host;
+
+  root.innerHTML = [
+    '<style>',
+    ':host{all:initial;display:block;}',
+    '*{box-sizing:border-box;}',
+    '.card{border-radius:16px;overflow:hidden;background:#0b0e13;',
+    '      box-shadow:0 10px 30px rgba(0,0,0,.22);}',
+    '.box{position:relative;width:100%;aspect-ratio:16/9;background:#0b0e13;}',
+    'video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;',
+    '      background:radial-gradient(ellipse at 50% 42%,#171b23 0%,#0a0d12 55%,#07090d 100%);}',
+    '.dock{position:absolute;left:0;right:0;bottom:0;padding:9px 13px 11px;color:#eef1f6;',
+    '      background:linear-gradient(to top,rgba(4,6,10,.92) 0%,rgba(4,6,10,.5) 46%,rgba(4,6,10,0) 100%);',
+    '      font:13px/1.4 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;}',
+    '.t{font-size:15px;font-weight:600;letter-spacing:.2px;}',
+    '.s{font-size:11px;color:#a9b2bf;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+    '.bar{height:16px;display:flex;align-items:center;margin-top:7px;cursor:pointer;}',
+    '.track{width:100%;height:3px;border-radius:3px;background:rgba(255,255,255,.24);overflow:hidden;}',
+    '.fill{height:100%;width:0%;background:#4c9aff;border-radius:3px;}',
+    '.row{display:flex;align-items:center;gap:9px;margin-top:3px;}',
+    'button{all:unset;box-sizing:border-box;width:32px;height:32px;border-radius:50%;',
+    '       cursor:pointer;background:rgba(255,255,255,.12);color:#eef1f6;font-size:13px;',
+    '       display:flex;align-items:center;justify-content:center;}',
+    'button[hidden]{display:none!important;}',
+    'button:active{transform:scale(.94);}',
+    'button.main{width:40px;height:40px;background:#4c9aff;color:#fff;font-size:16px;}',
+    '.time{margin-left:auto;font-size:11px;color:#a9b2bf;font-variant-numeric:tabular-nums;}',
+    '.close{position:absolute;top:8px;right:8px;width:26px;height:26px;font-size:13px;',
+    '        background:rgba(10,14,20,.6);border:1px solid rgba(255,255,255,.18);}',
+    '@media(max-width:420px){.t{font-size:14px}.dock{padding:8px 11px 9px}}',
+    '</style>',
+    '<div class="card">',
+    '  <div class="box">',
+    '    <video playsinline webkit-playsinline preload="metadata" muted></video>',
+    '    <div class="dock">',
+    '      <div class="t">晴天</div>',
+    '      <div class="s">周杰伦 · 神级现场</div>',
+    '      <div class="bar"><div class="track"><div class="fill"></div></div></div>',
+    '      <div class="row">',
+    '        <button class="main" aria-label="播放">▶</button>',
+    '        <button class="mute" aria-label="声音">🔇</button>',
+    '        <span class="time"><b>0:00</b> / <span>0:00</span></span>',
+    '      </div>',
+    '    </div>',
+    '    <button class="close" aria-label="收起" hidden>×</button>',
+    '  </div>',
+    '</div>'
+  ].join('\n');
+
+  var v     = root.querySelector('video');
+  var playB = root.querySelector('button.main');
+  var muteB = root.querySelector('button.mute');
+  var closeB= root.querySelector('button.close');
+  var fill  = root.querySelector('.fill');
+  var bar   = root.querySelector('.bar');
+  var nowEl = root.querySelector('.time b');
+  var allEl = root.querySelector('.time span span') || root.querySelector('.time span');
+  var tEl   = root.querySelector('.t');
+  var sEl   = root.querySelector('.s');
+
+  var list = [], idx = 0, retried = false, armed = true;
+
+  function fmt(s) {
+    if (!isFinite(s) || s < 0) s = 0;
+    s = Math.floor(s);
+    return Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + (s % 60);
+  }
+  function paintMute() { muteB.textContent = v.muted ? '🔇' : '🔊'; }
+
+  function load(i) {
+    if (!list[i]) return;
+    idx = i;
+    v.setAttribute('src', list[i]);
+    v.load();
+    v.muted = START_MUTED ? true : false;
+    paintMute();
+    var p = v.play();
+    if (p && p.catch) p.catch(function () {
+      if (v.muted) return;
+      v.muted = true; paintMute();
+      var q = v.play(); if (q && q.catch) q.catch(function () {});
+    });
+  }
+
+  function setPoster(u) {
+    if (!u) return;
+    var probe = new Image();
+    probe.onload  = function () { v.setAttribute('poster', u); };
+    probe.onerror = function () { v.removeAttribute('poster'); };
+    probe.src = u;
+  }
+
+  function apply(c) {
+    if (!c) return;
+    tEl.textContent = c.title || '';
+    sEl.textContent = c.sub || '';
+    setPoster(c.poster);
+    list = (c.urls && c.urls.length ? c.urls : (c.src ? [c.src] : [])).filter(Boolean);
+    if (list.length) load(0);
+  }
+
+  /* 节点挂了换下一个；全挂了重取一次 json */
+  v.addEventListener('error', function () {
+    if (idx < list.length - 1) { load(idx + 1); return; }
+    if (retried) return;
+    retried = true;
+    fetch(JSON_URL + '?_=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        var fresh = j && ((j.urls && j.urls[0]) || j.src);
+        if (fresh && fresh !== list[0]) apply(j);
+      })
+      .catch(function () {});
+  });
+
+  v.addEventListener('play',  function () { playB.textContent = '❚❚'; });
+  v.addEventListener('pause', function () { playB.textContent = '▶'; });
+  v.addEventListener('volumechange', paintMute);
+  v.addEventListener('loadedmetadata', function () { allEl.textContent = fmt(v.duration); });
+  v.addEventListener('timeupdate', function () {
+    if (!v.duration) return;
+    fill.style.width = (v.currentTime / v.duration * 100) + '%';
+    nowEl.textContent = fmt(v.currentTime);
+  });
+  v.addEventListener('ended', function () { v.currentTime = 0; v.play().catch(function () {}); });
+  v.addEventListener('dblclick', function () {
+    if (v.requestFullscreen) v.requestFullscreen().catch(function () {});
+    else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
+  });
+
+  playB.onclick = function (e) { e.stopPropagation(); v.paused ? v.play().catch(function () {}) : v.pause(); };
+  muteB.onclick = function (e) {
+    e.stopPropagation();
+    v.muted = !v.muted; paintMute();
+    if (!v.muted) v.play().catch(function () {});
+  };
+  if (closeB) closeB.onclick = function (e) { e.stopPropagation(); host.remove(); };
+
+  /* 点卡片 → 出声（只接管卡片内部，不影响整页手势） */
+  host.addEventListener('pointerdown', function () {
+    if (!armed) return;
+    armed = false;
+    if (v.muted) { v.muted = false; paintMute(); v.play().catch(function () {}); }
+  }, { passive: true });
+
+  var drag = false;
+  function seek(e) {
+    var r = bar.getBoundingClientRect();
+    var x = (e.touches ? e.touches[0].clientX : e.clientX) - r.left;
+    var pct = Math.min(1, Math.max(0, x / r.width));
+    if (v.duration) v.currentTime = pct * v.duration;
+    fill.style.width = (pct * 100) + '%';
+  }
+  bar.addEventListener('pointerdown', function (e) { drag = true; seek(e); });
+  bar.addEventListener('pointermove', function (e) { if (drag) seek(e); });
+  bar.addEventListener('pointerup',   function () { drag = false; });
+  bar.addEventListener('pointercancel', function () { drag = false; });
+
+  /* ---------- 落位 ---------- */
+  if (MODE === 'float') {
+    host.style.cssText = 'position:fixed;right:14px;bottom:14px;z-index:2147483000;' +
+                         'width:min(320px,68vw);display:block;';
+    if (closeB) closeB.hidden = false;
+    document.body.appendChild(host);
+  } else {
+    var target = document.querySelector(MOUNT);
+    if (!target) target = document.body;
+    host.style.cssText = 'display:block;width:min(' + MAX_W + 'px, calc(100% - 28px));' +
+                         'margin:14px auto 20px;';
+    if (PLACE === 'append')      target.appendChild(host);            // 放进目标内部，末尾
+    else if (PLACE === 'before') target.parentNode.insertBefore(host, target); // 插在目标前面（与目标同级）
+    else if (PLACE === 'after')  target.parentNode.insertBefore(host, target.nextSibling);
+    else                         target.insertBefore(host, target.firstChild); // prepend
+  }
+
+  /* ---------- 开播 ---------- */
+  apply({ title: '晴天', sub: '周杰伦 · 4K60FPS 神级现场 · 音乐私藏馆' });
+  fetch(JSON_URL, { cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) { if (j) apply(j); })
+    .catch(function () {});
+})();
