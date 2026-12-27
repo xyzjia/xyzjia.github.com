@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>晴天 · 神级现场</title>
+<link rel="icon" href="data:,">
+<style>
+  :root{--fg:#eef1f6;--dim:#a9b2bf;--acc:#4c9aff;}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;height:100%;background:#07090d;overflow:hidden;}
+  body{font:14px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--fg);}
+
+  #v{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000;}
+  #frame{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000;display:none;}
+
+  .shade{position:fixed;inset:0;pointer-events:none;
+    background:linear-gradient(to top,rgba(4,6,10,.88) 0%,rgba(4,6,10,.38) 24%,rgba(4,6,10,0) 50%);}
+
+  .dock{position:fixed;left:0;right:0;bottom:0;z-index:3;padding:0 18px calc(14px + env(safe-area-inset-bottom));}
+  .title{font-size:19px;font-weight:600;letter-spacing:.2px;}
+  .sub{font-size:12px;color:var(--dim);margin-top:2px;}
+
+  .bar{position:relative;width:100%;height:20px;display:flex;align-items:center;margin:12px 0 0;touch-action:none;}
+  .track{width:100%;height:3px;border-radius:3px;background:rgba(255,255,255,.22);overflow:hidden;}
+  .fill{height:100%;width:0%;background:var(--acc);border-radius:3px;}
+  .time{display:flex;justify-content:space-between;font-size:11px;color:var(--dim);
+        font-variant-numeric:tabular-nums;margin-top:2px;}
+
+  .row{display:flex;align-items:center;gap:12px;margin-top:10px;}
+  .btn{width:42px;height:42px;border:0;border-radius:50%;cursor:pointer;
+       background:rgba(255,255,255,.1);color:var(--fg);font-size:16px;
+       display:flex;align-items:center;justify-content:center;text-decoration:none;}
+  .btn:active{transform:scale(.94);}
+  .btn.main{width:56px;height:56px;background:var(--acc);color:#fff;font-size:21px;}
+  .btn.on{color:var(--acc);background:rgba(76,154,255,.18);}
+  .grow{flex:1;}
+
+  .hint{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#fff;
+        padding:7px 12px;border-radius:999px;background:rgba(10,14,20,.55);
+        border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(8px);white-space:nowrap;}
+  .hint b{color:var(--acc);}
+  .hint.hide{display:none;}
+  body.hostbili .onlylocal{display:none;}
+  .rate{position:fixed;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+        z-index:4;display:none;font-size:12px;padding:5px 12px;border-radius:999px;
+        background:rgba(10,14,20,.62);border:1px solid rgba(255,255,255,.18);color:#fff;}
+</style>
+</head>
+<body>
+
+<video id="v" poster="qingtian.jpg"
+       autoplay muted playsinline webkit-playsinline preload="auto"></video>
+<iframe id="frame" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<div class="shade"></div>
+<div class="rate" id="rate">2× 倍速中</div>
+
+<div class="dock">
+  <div class="title" id="tTitle">晴天</div>
+  <div class="sub" id="tSub">周杰伦 · 4K60FPS 神级现场 · 音乐私藏馆</div>
+
+  <div class="onlylocal">
+    <div class="bar" id="bar"><div class="track"><div class="fill" id="fill"></div></div></div>
+    <div class="time"><span id="tNow">0:00</span><span id="tAll">0:00</span></div>
+  </div>
+
+  <div class="row">
+    <button class="btn main onlylocal" id="playBtn">❚❚</button>
+    <button class="btn onlylocal" id="muteBtn" title="声音">🔇</button>
+    <button class="btn on onlylocal" id="loopBtn" title="循环">⟳</button>
+    <a class="btn onlylocal" id="openSrc" href="#" target="_blank" rel="noopener" title="打开原始地址">↗</a>
+    <span class="grow"></span>
+    <span class="hint" id="hint">已静音自动播放 · <b>点屏幕出声</b></span>
+  </div>
+</div>
+
+<script>
+(function(){
+  var v       = document.getElementById('v');
+  var frame   = document.getElementById('frame');
+  var playBtn = document.getElementById('playBtn');
+  var muteBtn = document.getElementById('muteBtn');
+  var loopBtn = document.getElementById('loopBtn');
+  var openSrc = document.getElementById('openSrc');
+  var fill    = document.getElementById('fill');
+  var tNow    = document.getElementById('tNow');
+  var tAll    = document.getElementById('tAll');
+  var bar     = document.getElementById('bar');
+  var hint    = document.getElementById('hint');
+  var tTitle  = document.getElementById('tTitle');
+  var tSub    = document.getElementById('tSub');
+  var rate    = document.getElementById('rate');
+
+  /* 默认曲目：json 没读到也能播。改歌只改 json，不用动这份 html。 */
+  var cfg = {
+    mode:   'file',
+    title:  '晴天',
+    sub:    '周杰伦 · 4K60FPS 神级现场 · 音乐私藏馆',
+    src:    'qingtian.mp4',
+    poster: 'qingtian.jpg',
+    loop:   true
+  };
+
+  function fmt(s){
+    if(!isFinite(s) || s < 0) s = 0;
+    s = Math.floor(s);
+    return Math.floor(s/60) + ':' + (s%60 < 10 ? '0' : '') + s%60;
+  }
+
+  function paintMute(){
+    muteBtn.textContent = v.muted ? '🔇' : '🔊';
+    hint.classList.toggle('hide', !v.muted);
+  }
+
+  /* 自动播放：先直接带有声播放（App 内 WebView 关掉手势限制、或站点已获自动播放授权时一次成）；
+     被浏览器拒了，才退静音起播，并且此后任何一次触摸/按键立刻转有声，不再等点击。
+     playGen 防同一个 video 被多次 load 打断时，旧请求的 catch 把已经出声的视频又静音回去。 */
+  var playGen = 0;
+  function start(){
+    var gen = ++playGen;
+    v.muted = false;
+    paintMute();
+    var p = v.play();
+    if(p && p.catch){
+      p.catch(function(err){
+        /* 只有“浏览器不允许有声自动播放”才退静音；被换源打断之类的错误不处理 */
+        var name = (err && err.name) || '';
+        window.__mp = {err: name, gen: gen};
+        if(gen !== playGen) return;
+        if(name && name !== 'NotAllowedError') return;
+        v.muted = true;
+        paintMute();
+        var q = v.play();
+        if(q && q.catch) q.catch(function(){});
+      });
+    }
+    /* 兜底：万一先静音起了，0.9 秒后再试一次出声（严格策略下这次也会被拒，那就退回静音继续放） */
+    setTimeout(function(){
+      if(v.muted && !document.body.classList.contains('hostbili')){
+        v.muted = false;
+        paintMute();
+        var q = v.play();
+        if(q && q.catch) q.catch(function(){
+          v.muted = true;
+          paintMute();
+          if(v.paused) v.play().catch(function(){});
+        });
+      }
+    }, 900);
+  }
+
+  /* 被拦过一次后，任何手势都立刻解除静音（触摸、点击、滚轮、按键都算） */
+  var armed = true;
+  function unmute(){
+    if(!armed || document.body.classList.contains('hostbili')) return;
+    if(!v.muted){ armed = false; return; }
+    v.muted = false;
+    paintMute();
+    v.play().catch(function(){});
+    armed = false;
+  }
+  ['pointerdown','touchstart','keydown','wheel','scroll'].forEach(function(t){
+    document.addEventListener(t, unmute, {passive:true});
+  });
+
+  /* 多节点队列：B 站 playurl 给的 durl[0].url 之外还有一串 backup_url，
+     它自己的播放器就是按这个顺序试节点。json 里写 urls 数组，页面照抄：挂了自动换下一个。 */
+  var nodeList = [], nodeIdx = 0;
+
+  function loadNode(u){
+    if(!u) return;
+    openSrc.href = u;
+    if(v.getAttribute('src') !== u){
+      v.setAttribute('src', u);
+      v.load();
+      start();
+    } else if(v.paused){
+      start();
+    }
+  }
+
+  /* mode=file → 同目录文件；mode=url → 任意 https 直链（含 B 站 upos 直链，可给 urls 多节点） */
+  function playVideo(c){
+    document.body.classList.remove('hostbili');
+    frame.style.display = 'none';
+    frame.removeAttribute('src');
+    v.style.display = 'block';
+    if(c.poster) v.setAttribute('poster', c.poster);
+    v.loop = c.loop !== false;
+    loopBtn.classList.toggle('on', v.loop);
+
+    nodeList = (c.urls && c.urls.length ? c.urls : (c.src ? [c.src] : [])).filter(Boolean);
+    nodeIdx  = 0;
+    loadNode(nodeList[0]);
+  }
+
+  /* mode=bili → 用 bvid/cid 生成官方 iframe（不过期，但控件归 B 站管） */
+  function playBili(c){
+    document.body.classList.add('hostbili');
+    v.pause();
+    v.removeAttribute('src');
+    v.style.display = 'none';
+    var q = 'bvid=' + encodeURIComponent(c.bvid || '');
+    if(c.cid) q += '&cid=' + encodeURIComponent(c.cid);
+    if(c.p)   q += '&p=' + encodeURIComponent(c.p);
+    q += '&autoplay=1&muted=1&danmaku=0&high_quality=1&as_wide=1';
+    frame.src = 'https://player.bilibili.com/player.html?' + q;
+    frame.style.display = 'block';
+    openSrc.href = 'https://www.bilibili.com/video/' + (c.bvid || '');
+    hint.classList.add('hide');
+  }
+
+  /* 从任意文本里认 BV 号（bvid 字段、B 站视频页链接、播放器链接都行） */
+  function pickBv(c){
+    var m = (c.bvid || '') + ' ' + (c.src || '');
+    m = m.match(/BV[0-9A-Za-z]{10}/);
+    return m ? m[0] : '';
+  }
+
+  function apply(c){
+    if(!c) return;
+    cfg = c;
+    tTitle.textContent = c.title || '';
+    tSub.textContent   = c.sub || '';
+    var bv   = pickBv(c);
+    var mode = c.mode || (bv ? 'bili' : 'file');
+    if(mode === 'bili' && bv){
+      c.bvid = bv;
+      playBili(c);
+    } else if(c.urls || c.src || c.url){
+      if(!c.src && c.url) c.src = c.url;
+      playVideo(c);
+    }
+  }
+
+  playBtn.onclick = function(e){ e.stopPropagation(); v.paused ? v.play().catch(function(){}) : v.pause(); };
+  muteBtn.onclick = function(e){ e.stopPropagation(); v.muted = !v.muted; paintMute(); if(!v.muted) v.play().catch(function(){}); };
+  loopBtn.onclick = function(e){
+    e.stopPropagation();
+    v.loop = !v.loop;
+    loopBtn.classList.toggle('on', v.loop);
+  };
+
+  v.addEventListener('play',  function(){ playBtn.textContent = '❚❚'; });
+  v.addEventListener('pause', function(){ playBtn.textContent = '▶'; });
+  v.addEventListener('volumechange', paintMute);
+  v.addEventListener('loadedmetadata', function(){ tAll.textContent = fmt(v.duration); });
+  v.addEventListener('timeupdate', function(){
+    if(!v.duration) return;
+    fill.style.width = (v.currentTime/v.duration*100) + '%';
+    tNow.textContent = fmt(v.currentTime);
+  });
+  v.addEventListener('ended', function(){
+    v.currentTime = 0;
+    v.play().catch(function(){});
+  });
+  /* 当前节点挂了（过期 / 403 / 限速）→ 自动换下一个节点；
+     全挂了再去重取一次 json（万一 Actions 刚刷新过），只重试一轮防死循环 */
+  var jsonRetried = false;
+  v.addEventListener('error', function(){
+    if(nodeList.length > 1 && nodeIdx < nodeList.length - 1){
+      nodeIdx++;
+      loadNode(nodeList[nodeIdx]);
+      return;
+    }
+    if(!jsonRetried){
+      jsonRetried = true;
+      reloadJson();
+    }
+  });
+
+  function reloadJson(){
+    if(!window.fetch) return;
+    fetch('jayqt.json?_=' + Date.now(), {cache:'no-store'})
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(j){
+        if(!j) return;
+        var fresh = (j.urls && j.urls[0]) || j.src || '';
+        if(fresh && fresh !== nodeList[0]) apply(j);
+      })
+      .catch(function(){});
+  }
+
+  var dragging = false;
+  function seek(e){
+    var r = bar.getBoundingClientRect();
+    var x = (e.touches ? e.touches[0].clientX : e.clientX) - r.left;
+    var pct = Math.min(1, Math.max(0, x / r.width));
+    if(v.duration) v.currentTime = pct * v.duration;
+    fill.style.width = (pct*100) + '%';
+  }
+  bar.addEventListener('pointerdown', function(e){ dragging = true; seek(e); bar.setPointerCapture && bar.setPointerCapture(e.pointerId); });
+  bar.addEventListener('pointermove', function(e){ if(dragging) seek(e); });
+  bar.addEventListener('pointerup',   function(){ dragging = false; });
+  bar.addEventListener('pointercancel', function(){ dragging = false; });
+
+  /* B 站那种手势：长按画面 2 倍速，双击切换全屏 */
+  var holdTimer = null, holding = false;
+  function rateOn(){
+    holding = true;
+    v.playbackRate = 2;
+    rate.style.display = 'block';
+  }
+  function rateOff(){
+    if(!holding) return;
+    holding = false;
+    v.playbackRate = 1;
+    rate.style.display = 'none';
+    clearTimeout(holdTimer);
+  }
+  v.addEventListener('pointerdown', function(){
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(rateOn, 480);
+  }, {passive:true});
+  ['pointerup','pointercancel','pointerleave'].forEach(function(t){
+    v.addEventListener(t, function(){ clearTimeout(holdTimer); rateOff(); }, {passive:true});
+  });
+  v.addEventListener('dblclick', function(){
+    var d = document;
+    if(d.fullscreenElement){ (d.exitFullscreen || d.webkitExitFullscreen).call(d); }
+    else if(v.requestFullscreen){ v.requestFullscreen().catch(function(){}); }
+    else if(v.webkitEnterFullscreen){ v.webkitEnterFullscreen(); }   /* iOS Safari */
+  });
+  document.addEventListener('touchend', function(){ clearTimeout(holdTimer); rateOff(); });
+
+  apply(cfg);
+
+  if(window.fetch){
+    fetch('jayqt.json', {cache:'no-store'})
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(j){ if(j) apply(j); })
+      .catch(function(){});
+  }
+})();
+</script>
+</body>
+</html>
