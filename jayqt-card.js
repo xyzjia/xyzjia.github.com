@@ -1,10 +1,14 @@
 /* ============================================================
-   jayqt-card.js — 往主页任意位置塞一个 B 站源播放卡片
+   jayqt-card.js v2 — 往主页任意位置塞一个「B站源」播放卡片
+   v2 变化：直链 + 官方播放器双通道
+     1) json 里有 urls（直链）→ 先用 <video> 直连播
+     2) 直链过期/被防盗链拦 403 → 自动换成 B站官方 iframe 播放器，不再黑屏
+     3) json 里只写了 bvid、没写 urls → 直接走官方 iframe
    用法（在 index.html 的 </body> 前贴两段）：
 
      <script>
      window.JAYQT = {
-       mount: "main",            // 塞进哪个元素：CSS 选择器
+       mount: ".grid",           // 塞进哪个元素：CSS 选择器
        place: "before",          // before 插在目标前面 / prepend 放内部最前 / append 放内部最后
        mode:  "inline",          // inline 跟着内容排 / float 右下角悬浮
        json:  "jayqt.json",      // 播放数据，同目录
@@ -14,11 +18,9 @@
      </script>
      <script src="jayqt-card.js"></script>
 
-   想换位置只改 mount + place：
-     mount:".grid", place:"before"  → 顶栏下方、页面居中、文章上面（推荐）
-     mount:"main",  place:"prepend" → 只在主内容列最上面（桌面会缩在右栏）
-     mount:"aside.side"             → 塞进侧栏（窄，卡片自动缩小）
-     mode:"float"                   → 右下角悬浮，可收起
+   jayqt.json 两种写法都吃：
+     直链版 { "urls":["https://...mp4"], "bvid":"BV1xxxxxxxxx" }   ← 推荐，挂了自动兜底
+     纯官方 { "bvid":"BV1xxxxxxxxx", "poster":"qingtian.jpg" }
    ============================================================ */
 (function () {
   var C = window.JAYQT || {};
@@ -45,9 +47,12 @@
     '.box{position:relative;width:100%;aspect-ratio:16/9;background:#0b0e13;}',
     'video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;',
     '      background:radial-gradient(ellipse at 50% 42%,#171b23 0%,#0a0d12 55%,#07090d 100%);}',
+    '.frame{position:absolute;inset:0;width:100%;height:100%;border:0;display:none;background:#000;}',
+    '.frame.on{display:block;}',
     '.dock{position:absolute;left:0;right:0;bottom:0;padding:9px 13px 11px;color:#eef1f6;',
     '      background:linear-gradient(to top,rgba(4,6,10,.92) 0%,rgba(4,6,10,.5) 46%,rgba(4,6,10,0) 100%);',
     '      font:13px/1.4 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;}',
+    '.dock.hide{display:none;}',
     '.t{font-size:15px;font-weight:600;letter-spacing:.2px;}',
     '.s{font-size:11px;color:#a9b2bf;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
     '.bar{height:16px;display:flex;align-items:center;margin-top:7px;cursor:pointer;}',
@@ -68,6 +73,8 @@
     '<div class="card">',
     '  <div class="box">',
     '    <video playsinline webkit-playsinline preload="metadata" muted></video>',
+    '    <iframe class="frame" allow="autoplay; fullscreen; picture-in-picture; encrypted-media"',
+    '            allowfullscreen frameborder="0" scrolling="no" referrerpolicy="no-referrer"></iframe>',
     '    <div class="dock">',
     '      <div class="t">晴天</div>',
     '      <div class="s">周杰伦 · 神级现场</div>',
@@ -84,6 +91,8 @@
   ].join('\n');
 
   var v     = root.querySelector('video');
+  var fr    = root.querySelector('iframe.frame');
+  var dock  = root.querySelector('.dock');
   var playB = root.querySelector('button.main');
   var muteB = root.querySelector('button.mute');
   var closeB= root.querySelector('button.close');
@@ -95,6 +104,8 @@
   var sEl   = root.querySelector('.s');
 
   var list = [], idx = 0, retried = false, armed = true;
+  var conf = {};                      // 当前 json 配置（含 bvid）
+  var inFrame = false;                // 现在是不是官方播放器通道
 
   function fmt(s) {
     if (!isFinite(s) || s < 0) s = 0;
@@ -102,6 +113,33 @@
     return Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + (s % 60);
   }
   function paintMute() { muteB.textContent = v.muted ? '🔇' : '🔊'; }
+
+  /* ---------- 官方播放器通道：直链死了就切这条，永远不会过期 ---------- */
+  function biliSrc(c) {
+    var q = ['bvid=' + encodeURIComponent(c.bvid), 'p=' + (c.p || 1), 'autoplay=1',
+             'high_quality=1', 'danmaku=0', 'as_wide=1'];
+    if (c.cid) q.push('cid=' + encodeURIComponent(c.cid));
+    return 'https://player.bilibili.com/player.html?' + q.join('&');
+  }
+  function useFrame(c) {
+    if (!c || !c.bvid || inFrame) return false;
+    inFrame = true;
+    list = []; idx = 0;
+    try { v.pause(); } catch (e) {}
+    v.removeAttribute('src');
+    try { v.load(); } catch (e) {}
+    fr.src = biliSrc(c);
+    fr.classList.add('on');
+    dock.classList.add('hide');          // 官方播放器自带控制条，别再叠一层
+    window.__jayqt = { mode: 'bili', bvid: c.bvid };
+    return true;
+  }
+  function useVideo() {
+    inFrame = false;
+    fr.classList.remove('on');
+    fr.removeAttribute('src');
+    dock.classList.remove('hide');
+  }
 
   var playGen = 0;
   function load(i) {
@@ -142,25 +180,30 @@
 
   function apply(c) {
     if (!c) return;
+    conf = c;
     tEl.textContent = c.title || '';
     sEl.textContent = c.sub || '';
     setPoster(c.poster);
     list = (c.urls && c.urls.length ? c.urls : (c.src ? [c.src] : [])).filter(Boolean);
-    if (list.length) load(0);
+    if (c.mode === 'bili' && c.bvid) { useFrame(c); return; }
+    if (list.length) { useVideo(); load(0); return; }
+    if (c.bvid) useFrame(c);           // 没有直链，但有 bvid → 直接官方播放器
   }
 
-  /* 节点挂了换下一个；全挂了重取一次 json */
+  /* 节点挂了换下一个；全挂了重取 json；还不行切官方播放器 */
   v.addEventListener('error', function () {
+    if (inFrame) return;
     if (idx < list.length - 1) { load(idx + 1); return; }
-    if (retried) return;
+    if (retried) { useFrame(conf); return; }
     retried = true;
     fetch(JSON_URL + '?_=' + Date.now(), { cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) {
         var fresh = j && ((j.urls && j.urls[0]) || j.src);
-        if (fresh && fresh !== list[0]) apply(j);
+        if (fresh && fresh !== list[0]) { apply(j); return; }
+        useFrame(j && j.bvid ? j : conf);       // 服务器上还是老链接 → 官方播放器
       })
-      .catch(function () {});
+      .catch(function () { useFrame(conf); });
   });
 
   v.addEventListener('play',  function () { playB.textContent = '❚❚'; });
@@ -188,7 +231,7 @@
 
   /* 被浏览器拦成静音后：碰卡片、或碰页面任意处，立刻出声（只做一次） */
   function unmuteOnce() {
-    if (!armed || FORCE_MUTED) return;
+    if (!armed || FORCE_MUTED || inFrame) return;
     armed = false;
     if (v.muted) { v.muted = false; paintMute(); v.play().catch(function () {}); }
   }
@@ -219,8 +262,8 @@
   } else {
     var target = document.querySelector(MOUNT);
     if (!target) target = document.body;
-    host.style.cssText = 'display:block;width:min(' + MAX_W + 'px, calc(100% - 28px));' +
-                         'margin:14px auto 20px;';
+    host.style.cssText = 'display:block;width:min(' + MAX_W + 'px, calc(100% - 28px))' +
+                         ';margin:14px auto 20px;';
     if (PLACE === 'append')      target.appendChild(host);            // 放进目标内部，末尾
     else if (PLACE === 'before') target.parentNode.insertBefore(host, target); // 插在目标前面（与目标同级）
     else if (PLACE === 'after')  target.parentNode.insertBefore(host, target.nextSibling);
